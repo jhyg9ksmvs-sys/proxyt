@@ -169,6 +169,7 @@ function openPage(url){
 }
 
 
+
 async function navigate() {
   let value = document.getElementById("address").value.trim();
 
@@ -205,9 +206,6 @@ async function navigate() {
   } catch (error) {
     alert("BLAXK backend connection failed.");
   }
-}
-
- navigateTo(value);
 }
 
 function navigateTo(url){
@@ -288,4 +286,3 @@ renderItems();
   }
 
   checkBackend();
-</script>
