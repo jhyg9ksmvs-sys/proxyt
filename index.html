@@ -4,272 +4,233 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BLAXK</title>
+<title>BLAXK Browser</title>
 <style>
-:root {
-  --bg:#08080d;
-  --panel:#12121d;
-  --accent:#9333ea;
-  --text:#ffffff;
-  --muted:#9999aa;
+*{box-sizing:border-box}
+body{
+ margin:0;background:#08080d;color:white;
+ font-family:Arial,sans-serif;
 }
-* {box-sizing:border-box}
-body {
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:Arial,sans-serif;
-  min-height:100vh;
+header{
+ background:#11111b;padding:14px 20px;
+ display:flex;align-items:center;gap:15px;
+ border-bottom:1px solid #29293b;
 }
-header {
-  padding:24px 7%;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  border-bottom:1px solid #252535;
+.logo{font-size:25px;font-weight:900;color:#a970ff}
+.tabs{display:flex;gap:7px;overflow:auto}
+.tab{
+ background:#20202e;padding:10px 16px;
+ border-radius:9px;cursor:pointer;white-space:nowrap
 }
-.logo {
-  font-size:30px;
-  font-weight:900;
-  letter-spacing:5px;
+.tab.active{background:#713bd1}
+#newtab{border:0;background:#29293b;color:white;padding:9px 13px;border-radius:8px;cursor:pointer}
+nav{
+ display:flex;gap:8px;padding:12px 16px;
+ background:#11111b;align-items:center;
 }
-.logo span {color:var(--accent)}
-#clock {color:var(--muted);text-align:right}
-main {max-width:1200px;margin:auto;padding:35px 6%}
-.hero {margin-bottom:30px}
-.hero h1 {font-size:42px;margin-bottom:8px}
-.hero p {color:var(--muted)}
-input {
-  width:100%;
-  padding:17px;
-  background:var(--panel);
-  color:white;
-  border:1px solid #343448;
-  border-radius:12px;
-  font-size:16px;
-  outline:none;
+button{cursor:pointer}
+nav button{
+ background:#242435;color:white;border:0;
+ border-radius:8px;padding:10px 13px
 }
-input:focus {border-color:var(--accent)}
-.controls {
-  display:flex;
-  gap:10px;
-  flex-wrap:wrap;
-  margin:18px 0 30px;
+#address{
+ flex:1;min-width:100px;background:#20202e;
+ border:1px solid #39394d;color:white;
+ padding:12px;border-radius:10px;font-size:15px
 }
-button {
-  background:var(--panel);
-  color:white;
-  border:1px solid #343448;
-  padding:11px 17px;
-  border-radius:9px;
-  cursor:pointer;
+#go{background:#793ee0}
+#browser{width:100%;height:calc(100vh - 125px);border:0;background:white}
+#home{padding:28px;max-width:1100px;margin:auto}
+h1{font-size:35px}
+h2{margin-top:35px}
+.search{
+ width:100%;padding:15px;background:#191925;
+ border:1px solid #39394d;border-radius:12px;
+ color:white;font-size:16px
 }
-button.active,button:hover {
-  background:var(--accent);
-  border-color:var(--accent);
+.grid{
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+ gap:13px;margin-top:18px
 }
-h2 {margin-top:35px;font-size:21px}
-.grid {
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
-  gap:15px;
+.item{
+ background:#171722;border:1px solid #29293b;
+ padding:20px;border-radius:13px;
+ cursor:pointer;transition:.2s
 }
-.item {
-  background:var(--panel);
-  border:1px solid #272738;
-  padding:19px;
-  border-radius:13px;
-  cursor:pointer;
-  transition:.2s;
-  min-height:115px;
-}
-.item:hover {
-  transform:translateY(-4px);
-  border-color:var(--accent);
-}
-.item strong {display:block;margin-top:12px}
-.item small {color:var(--muted)}
-.symbol {
-  font-size:27px;
-  font-weight:bold;
-  color:var(--accent);
-}
-.star {
-  float:right;
-  color:#facc15;
-  font-size:19px;
-  cursor:pointer;
-}
-footer {
-  text-align:center;
-  padding:35px;
-  color:var(--muted);
-}
-select {
-  background:var(--panel);
-  color:white;
-  border:1px solid #343448;
-  padding:10px;
-  border-radius:9px;
-}
+.item:hover{border-color:#a970ff;transform:translateY(-3px)}
+.item strong{display:block;margin-bottom:7px}
+.item small{color:#aaa}
+#message{color:#aaa;font-size:13px;margin-top:12px}
+.hidden{display:none}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">BLA<span>X</span>K</div>
-  <div id="clock"></div>
+ <div class="logo">BLAXK</div>
+ <div class="tabs" id="tabs"></div>
+ <button id="newtab" onclick="newTab()">+</button>
 </header>
 
-<main>
-  <section class="hero">
-    <h1>Welcome to BLAXK.</h1>
-    <p>Your games. Your websites. Your space.</p>
-  </section>
+<nav>
+ <button onclick="back()">←</button>
+ <button onclick="forward()">→</button>
+ <button onclick="reload()">↻</button>
+ <button onclick="home()">⌂</button>
+ <input id="address" placeholder="Search or enter a website address">
+ <button id="go" onclick="navigate()">Go</button>
+</nav>
 
-  <input id="search" placeholder="Search games and websites..." oninput="render()">
+<div id="home">
+ <h1>Welcome to BLAXK</h1>
+ <p>Your games. Your websites. Your browser.</p>
+ <input class="search" id="search" placeholder="Search games and websites..." oninput="filterItems()">
 
-  <div class="controls">
-    <button class="active" onclick="setTab('all',this)">Everything</button>
-    <button onclick="setTab('game',this)">Games</button>
-    <button onclick="setTab('site',this)">Websites</button>
-    <button onclick="setTab('favorites',this)">Favorites</button>
-    <button onclick="setTab('recent',this)">Recently played</button>
+ <h2>Games</h2>
+ <div class="grid" id="games"></div>
 
-    <select id="theme" onchange="changeTheme()">
-      <option value="purple">Purple theme</option>
-      <option value="blue">Blue theme</option>
-      <option value="red">Red theme</option>
-    </select>
-  </div>
+ <h2>Websites</h2>
+ <div class="grid" id="sites"></div>
+ <p id="message">Some websites block embedded browsing. Use the external option if a page does not load.</p>
+</div>
 
-  <h2 id="sectionTitle">Your library</h2>
-  <div class="grid" id="library"></div>
-
-  <h2>Recently opened</h2>
-  <div class="grid" id="recent"></div>
-</main>
-
-<footer>BLAXK © 2026 | Made for gamers</footer>
+<iframe id="browser" class="hidden" title="Browser window"
+ sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads">
+</iframe>
 
 <script>
-const items = [
-  {name:"Roblox",type:"game",icon:"R",url:"https://www.roblox.com"},
-  {name:"Minecraft",type:"game",icon:"M",url:"https://www.minecraft.net"},
-  {name:"Geometry Dash",type:"game",icon:"GD",url:"https://store.steampowered.com/app/322170/Geometry_Dash/"},
-  {name:"Slope",type:"game",icon:"S",url:"https://www.crazygames.com/game/slope"},
-  {name:"Retro Bowl",type:"game",icon:"RB",url:"https://www.crazygames.com/game/retro-bowl"},
-  {name:"2048",type:"game",icon:"2048",url:"https://play2048.co/"},
-  {name:"Cookie Clicker",type:"game",icon:"CC",url:"https://orteil.dashnet.org/cookieclicker/"},
-
-  {name:"YouTube",type:"site",icon:"YT",url:"https://www.youtube.com"},
-  {name:"Spotify",type:"site",icon:"SP",url:"https://open.spotify.com"},
-  {name:"Discord",type:"site",icon:"DC",url:"https://discord.com/app"},
-  {name:"Chess.com",type:"site",icon:"CH",url:"https://www.chess.com"},
-  {name:"Twitch",type:"site",icon:"TW",url:"https://www.twitch.tv"},
-  {name:"Google",type:"site",icon:"G",url:"https://www.google.com"},
-  {name:"Poki",type:"site",icon:"PK",url:"https://poki.com"},
-  {name:"CrazyGames",type:"site",icon:"CG",url:"https://www.crazygames.com"},
-  {name:"GitHub",type:"site",icon:"GH",url:"https://github.com"}
+const games=[
+ ["Roblox","https://www.roblox.com"],
+ ["Minecraft","https://www.minecraft.net"],
+ ["Geometry Dash","https://www.robtopgames.com"],
+ ["Slope","https://poki.com/en/g/slope"],
+ ["Retro Bowl","https://poki.com/en/g/retro-bowl"],
+ ["2048","https://play2048.co"],
+ ["Cookie Clicker","https://orteil.dashnet.org/cookieclicker/"],
+ ["Poki","https://poki.com"],
+ ["CrazyGames","https://www.crazygames.com"]
 ];
 
-let favorites = JSON.parse(localStorage.getItem("blaxk-favs") || "[]");
-let history = JSON.parse(localStorage.getItem("blaxk-recent") || "[]");
-let tab = "all";
+const sites=[
+ ["YouTube","https://www.youtube.com"],
+ ["Spotify","https://open.spotify.com"],
+ ["Discord","https://discord.com/app"],
+ ["Chess.com","https://www.chess.com"],
+ ["Twitch","https://www.twitch.tv"],
+ ["Google","https://www.google.com"],
+ ["GitHub","https://github.com"]
+];
 
-function save() {
-  localStorage.setItem("blaxk-favs",JSON.stringify(favorites));
-  localStorage.setItem("blaxk-recent",JSON.stringify(history));
+let pages=[];
+let current=0;
+
+function renderItems(){
+ const search=document.getElementById("search").value.toLowerCase();
+ document.getElementById("games").innerHTML=games
+ .filter(x=>x[0].toLowerCase().includes(search))
+ .map(x=>card(x)).join("");
+ document.getElementById("sites").innerHTML=sites
+ .filter(x=>x[0].toLowerCase().includes(search))
+ .map(x=>card(x)).join("");
 }
 
-function openItem(item) {
-  window.open(item.url,"_blank","noopener");
-  history = [item.name,...history.filter(x=>x!==item.name)].slice(0,6);
-  save();
-  render();
+function card(x){
+ return `<div class="item" onclick="openPage('${x[1]}')">
+ <strong>${x[0]}</strong><small>Open in BLAXK</small>
+ </div>`;
 }
 
-function toggleFavorite(name,event) {
-  event.stopPropagation();
-  favorites = favorites.includes(name)
-    ? favorites.filter(x=>x!==name)
-    : [...favorites,name];
-  save();
-  render();
+function filterItems(){renderItems()}
+
+function newTab(){
+ pages.push({url:"",history:[],position:-1});
+ current=pages.length-1;
+ renderTabs();
+ home();
 }
 
-function setTab(value,button) {
-  tab = value;
-  document.querySelectorAll(".controls button")
-    .forEach(b=>b.classList.remove("active"));
-  button.classList.add("active");
-  render();
+function renderTabs(){
+ document.getElementById("tabs").innerHTML=pages.map((p,i)=>
+ `<div class="tab ${i===current?'active':''}" onclick="switchTab(${i})">
+ Tab ${i+1} ${i===current?'●':''}
+ </div>`).join("");
 }
 
-function card(item) {
-  return `
-    <div class="item" onclick="openItem(items.find(x=>x.name==='${item.name}'))">
-      <span class="star" onclick="toggleFavorite('${item.name}',event)">
-        ${favorites.includes(item.name)?"★":"☆"}
-      </span>
-      <div class="symbol">${item.icon}</div>
-      <strong>${item.name}</strong>
-      <small>${item.type==="game"?"Game":"Website"}</small>
-    </div>`;
+function switchTab(i){
+ current=i;
+ renderTabs();
+ if(pages[i].url) showPage(pages[i].url);
+ else home();
 }
 
-function render() {
-  const query = document.getElementById("search").value.toLowerCase();
-
-  let filtered = items.filter(item=>{
-    const matches = item.name.toLowerCase().includes(query);
-    if(tab==="game") return item.type==="game" && matches;
-    if(tab==="site") return item.type==="site" && matches;
-    if(tab==="favorites") return favorites.includes(item.name) && matches;
-    if(tab==="recent") return history.includes(item.name) && matches;
-    return matches;
-  });
-
-  document.getElementById("library").innerHTML =
-    filtered.length ? filtered.map(card).join("") :
-    "<p>No results found.</p>";
-
-  document.getElementById("sectionTitle").textContent =
-    tab==="all"?"Your library":
-    tab==="game"?"Games":
-    tab==="site"?"Websites":
-    tab==="favorites"?"Your favorites":"Recently opened";
-
-  document.getElementById("recent").innerHTML =
-    history.length
-      ? history.map(name=>card(items.find(x=>x.name===name))).join("")
-      : "<p>No recently opened websites yet.</p>";
+function openPage(url){
+ if(!pages.length)newTab();
+ navigateTo(url);
 }
 
-function changeTheme() {
-  const colors = {
-    purple:"#9333ea",
-    blue:"#2563eb",
-    red:"#dc2626"
-  };
-  const choice=document.getElementById("theme").value;
-  document.documentElement.style.setProperty("--accent",colors[choice]);
-  localStorage.setItem("blaxk-theme",choice);
+function navigate(){
+ let value=document.getElementById("address").value.trim();
+ if(!value)return;
+ if(!value.includes(".")||value.includes(" ")){
+ value="https://www.google.com/search?q="+encodeURIComponent(value);
+ }else if(!/^https?:\/\//i.test(value)){
+ value="https://"+value;
+ }
+ navigateTo(value);
 }
 
-function updateClock() {
-  const now=new Date();
-  document.getElementById("clock").innerHTML =
-    now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+
-    "<br>"+now.toLocaleDateString();
+function navigateTo(url){
+ let p=pages[current];
+ p.history=p.history.slice(0,p.position+1);
+ p.history.push(url);
+ p.position++;
+ p.url=url;
+ showPage(url);
+ renderTabs();
 }
 
-const savedTheme=localStorage.getItem("blaxk-theme")||"purple";
-document.getElementById("theme").value=savedTheme;
-changeTheme();
-updateClock();
-setInterval(updateClock,1000);
-render();
+function showPage(url){
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("browser").classList.remove("hidden");
+ document.getElementById("browser").src=url;
+ document.getElementById("address").value=url;
+}
+
+function home(){
+ document.getElementById("browser").classList.add("hidden");
+ document.getElementById("home").classList.remove("hidden");
+ document.getElementById("address").value="";
+}
+
+function back(){
+ let p=pages[current];
+ if(p&&p.position>0){
+ p.position--;
+ p.url=p.history[p.position];
+ showPage(p.url);
+ }
+}
+
+function forward(){
+ let p=pages[current];
+ if(p&&p.position<p.history.length-1){
+ p.position++;
+ p.url=p.history[p.position];
+ showPage(p.url);
+ }
+}
+
+function reload(){
+ let frame=document.getElementById("browser");
+ if(!frame.classList.contains("hidden"))frame.src=frame.src;
+}
+
+document.getElementById("address").addEventListener("keydown",e=>{
+ if(e.key==="Enter")navigate();
+});
+
+newTab();
+renderItems();
 </script>
 </body>
 </html>
