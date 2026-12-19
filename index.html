@@ -223,11 +223,8 @@ h1 { font-size:34px; }
     <button onclick="toggleTheme()">Change theme</button>
   </div>
 
-  <h2 class="section-title">Games</h2>
-  <div class="grid" id="games"></div>
-
-  <h2 class="section-title">Websites</h2>
-  <div class="grid" id="sites"></div>
+  <h2 class="section-title">Explore websites</h2>
+<div class="grid" id="sites"></div>
 
   <p id="message">
     Some websites block embedded browsing. Use Open Externally for those sites.
@@ -288,25 +285,17 @@ const browser = document.getElementById("browser");
 
 function normalizeUrl(value) {
   value = value.trim();
-
   if (!value) return null;
 
   if (!value.includes(".") || value.includes(" ")) {
-    return "https://www.google.com/search?q=" +
-      encodeURIComponent(value);
+    return "https://www.google.com/search?q=" + encodeURIComponent(value);
   }
 
-  if (!/^https?:\/\//i.test(value)) {
-    value = "https://" + value;
-  }
+  if (!/^https?:\/\//i.test(value)) value = "https://" + value;
 
   try {
     const parsed = new URL(value);
-
-    if (!["http:","https:"].includes(parsed.protocol)) {
-      return null;
-    }
-
+    if (!["http:","https:"].includes(parsed.protocol)) return null;
     return parsed.href;
   } catch {
     return null;
@@ -314,12 +303,7 @@ function normalizeUrl(value) {
 }
 
 function newTab() {
-  pages.push({
-    url:"",
-    history:[],
-    position:-1
-  });
-
+  pages.push({url:"",history:[],position:-1});
   current = pages.length - 1;
   renderTabs();
   goHome();
@@ -332,54 +316,37 @@ function renderTabs() {
            onclick="switchTab(${index})">
         <span>Tab ${index + 1}</span>
         <button class="close-tab"
-          onclick="event.stopPropagation(); closeTab(${index})"
-          aria-label="Close tab">×</button>
+          onclick="event.stopPropagation(); closeTab(${index})">×</button>
       </div>
     `).join("");
 }
 
 function closeTab(index) {
   if (!pages[index]) return;
-
   pages.splice(index,1);
 
-  if (pages.length === 0) {
-    pages = [];
+  if (!pages.length) {
     current = 0;
     newTab();
     return;
   }
 
-  if (index < current) {
-    current--;
-  } else if (index === current) {
-    current = Math.min(index,pages.length - 1);
-  }
+  if (index < current) current--;
+  else if (index === current) current = Math.min(index,pages.length-1);
 
   renderTabs();
-
   const page = pages[current];
-
-  if (page.url) {
-    showPage(page.url);
-  } else {
-    goHome();
-  }
+  if (page.url) showPage(page.url);
+  else goHome();
 }
 
 function switchTab(index) {
   if (!pages[index]) return;
-
   current = index;
   renderTabs();
-
   const page = pages[current];
-
-  if (page.url) {
-    showPage(page.url);
-  } else {
-    goHome();
-  }
+  if (page.url) showPage(page.url);
+  else goHome();
 }
 
 function openPage(url) {
@@ -388,12 +355,10 @@ function openPage(url) {
 
 function navigate() {
   const url = normalizeUrl(address.value);
-
   if (!url) {
     alert("Enter a valid website address.");
     return;
   }
-
   navigateTo(url);
 }
 
@@ -401,14 +366,12 @@ function navigateTo(url) {
   if (!pages.length) newTab();
 
   const page = pages[current];
-
-  page.history = page.history.slice(0,page.position + 1);
+  page.history = page.history.slice(0,page.position+1);
   page.history.push(url);
   page.position++;
   page.url = url;
 
   recent = [url,...recent.filter(item => item !== url)].slice(0,15);
-
   showPage(url);
   renderTabs();
 }
@@ -416,7 +379,6 @@ function navigateTo(url) {
 function showPage(url) {
   document.getElementById("home").classList.add("hidden");
   document.getElementById("viewer").classList.remove("hidden");
-
   browser.src = url;
   address.value = url;
 }
@@ -424,16 +386,13 @@ function showPage(url) {
 function goHome() {
   document.getElementById("viewer").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
-
   browser.src = "about:blank";
   address.value = "";
 }
 
 function back() {
   const page = pages[current];
-
   if (!page || page.position <= 0) return;
-
   page.position--;
   page.url = page.history[page.position];
   showPage(page.url);
@@ -441,9 +400,7 @@ function back() {
 
 function forward() {
   const page = pages[current];
-
-  if (!page || page.position >= page.history.length - 1) return;
-
+  if (!page || page.position >= page.history.length-1) return;
   page.position++;
   page.url = page.history[page.position];
   showPage(page.url);
@@ -451,26 +408,17 @@ function forward() {
 
 function reload() {
   const page = pages[current];
-
-  if (page && page.url) {
-    browser.src = page.url;
-  }
+  if (page && page.url) browser.src = page.url;
 }
 
 function openExternal() {
   const page = pages[current];
-
-  if (!page || !page.url) return;
-
-  window.open(page.url,"_blank","noopener,noreferrer");
+  if (page && page.url) window.open(page.url,"_blank","noopener,noreferrer");
 }
 
 function favoriteCurrent() {
   const page = pages[current];
-
-  if (!page || !page.url) return;
-
-  toggleFavorite(page.url);
+  if (page && page.url) toggleFavorite(page.url);
 }
 
 function card(item) {
@@ -484,12 +432,8 @@ function card(item) {
       <small onclick="openPage('${url}')">Open in BLAXK</small>
       <div class="actions">
         <button onclick="openPage('${url}')">Inside</button>
-        <button onclick="window.open('${url}','_blank','noopener,noreferrer')">
-          External
-        </button>
-        <button onclick="toggleFavorite('${url}')">
-          ${favorite ? "★" : "☆"}
-        </button>
+        <button onclick="window.open('${url}','_blank','noopener,noreferrer')">External</button>
+        <button onclick="toggleFavorite('${url}')">${favorite ? "★" : "☆"}</button>
       </div>
     </div>
   `;
@@ -501,42 +445,28 @@ function toggleFavorite(url) {
   } else {
     favorites.push(url);
   }
-
   renderItems();
 }
 
 function renderItems() {
   const query = document.getElementById("search").value.toLowerCase();
 
-  let gameList = games;
-  let siteList = sites;
+  let list = sites;
 
   if (showing === "favorites") {
-    gameList = games.filter(item => favorites.includes(item[1]));
-    siteList = sites.filter(item => favorites.includes(item[1]));
+    list = sites.filter(item => favorites.includes(item[1]));
   }
 
   if (showing === "recent") {
-    gameList = [];
-    siteList = recent.map(url => {
-      return [...games,...sites].find(item => item[1] === url)
-        || [url,url];
-    });
+    list = recent.map(url =>
+      sites.find(item => item[1] === url) || [url,url]
+    );
   }
 
-  gameList = gameList.filter(item =>
-    item[0].toLowerCase().includes(query)
-  );
+  list = list.filter(item => item[0].toLowerCase().includes(query));
 
-  siteList = siteList.filter(item =>
-    item[0].toLowerCase().includes(query)
-  );
-
-  document.getElementById("games").innerHTML =
-    gameList.map(card).join("");
-
-  document.getElementById("sites").innerHTML =
-    siteList.map(card).join("");
+  document.getElementById("games").innerHTML = "";
+  document.getElementById("sites").innerHTML = list.map(card).join("");
 }
 
 function showFavorites() {
@@ -558,30 +488,13 @@ function toggleTheme() {
   dark = !dark;
 
   const theme = dark
-    ? {
-        bg:"#08080d",
-        panel:"#11111b",
-        card:"#191925",
-        accent:"#a970ff",
-        text:"#ffffff",
-        muted:"#aaaaaa"
-      }
-    : {
-        bg:"#eeeeF5",
-        panel:"#ffffff",
-        card:"#e0e0ed",
-        accent:"#713bd1",
-        text:"#15151d",
-        muted:"#555566"
-      };
+    ? {bg:"#08080d",panel:"#11111b",card:"#191925",accent:"#a970ff",text:"#ffffff",muted:"#aaaaaa"}
+    : {bg:"#eeeeF5",panel:"#ffffff",card:"#e0e0ed",accent:"#713bd1",text:"#15151d",muted:"#555566"};
 
   const root = document.documentElement;
-  root.style.setProperty("--bg",theme.bg);
-  root.style.setProperty("--panel",theme.panel);
-  root.style.setProperty("--card",theme.card);
-  root.style.setProperty("--accent",theme.accent);
-  root.style.setProperty("--text",theme.text);
-  root.style.setProperty("--muted",theme.muted);
+  Object.entries(theme).forEach(([key,value]) =>
+    root.style.setProperty("--"+key,value)
+  );
 }
 
 address.addEventListener("keydown",event => {
@@ -589,14 +502,14 @@ address.addEventListener("keydown",event => {
 });
 
 function updateClock() {
-  document.getElementById("clock").textContent =
-    new Date().toLocaleString();
+  document.getElementById("clock").textContent = new Date().toLocaleString();
 }
 
 newTab();
 renderItems();
 updateClock();
 setInterval(updateClock,1000);
+
 </script>
 
 </body>
