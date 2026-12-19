@@ -553,17 +553,23 @@ function showAll() {
 function toggleTheme() {
   dark = !dark;
 
+function toggleTheme() {
+  dark = !dark;
+
   if (dark) {
-    document.documentElement.style.setProperty("--bg","#08080d");
-    document.documentElement.style.setProperty("--panel","#11111b");
-    document.documentElement.style.setProperty("--card","#191925");
-    document.documentElement.style.setProperty("--accent","#a970ff");
+    document.documentElement.style.setProperty("--bg", "#08080d");
+    document.documentElement.style.setProperty("--panel", "#11111b");
+    document.documentElement.style.setProperty("--card", "#191925");
+    document.documentElement.style.setProperty("--accent", "#a970ff");
+    document.documentElement.style.setProperty("--text", "#ffffff");
+    document.documentElement.style.setProperty("--muted", "#aaaaaa");
   } else {
-    document.documentElement.style.setProperty("--bg","#eeeeF5");
-    document.documentElement.style.setProperty("--panel","#ffffff");
-    document.documentElement.style.setProperty("--card","#e0e0ed");
-    document.documentElement.style.setProperty("--accent","#713bd1");
-    document.documentElement.style.setProperty("--text","#15151d");
+    document.documentElement.style.setProperty("--bg", "#eeeeF5");
+    document.documentElement.style.setProperty("--panel", "#ffffff");
+    document.documentElement.style.setProperty("--card", "#e0e0ed");
+    document.documentElement.style.setProperty("--accent", "#713bd1");
+    document.documentElement.style.setProperty("--text", "#15151d");
+    document.documentElement.style.setProperty("--muted", "#555566");
   }
 }
 
