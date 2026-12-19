@@ -234,3 +234,24 @@ renderItems();
 </script>
 </body>
 </html>
+// BLAXK Backend Connection
+const BLAXK_API = "https://proxyt-e8vh.onrender.com";
+
+async function checkBackend() {
+  const statusMessage = document.getElementById("message");
+
+  try {
+    const response = await fetch(`${BLAXK_API}/api/status`);
+    if (!response.ok) throw new Error("Backend unavailable");
+
+    const data = await response.json();
+
+    statusMessage.textContent =
+      data.service + " | " + (data.online ? "Connected" : "Offline");
+
+  } catch (error) {
+    statusMessage.textContent = "BLAXK backend disconnected";
+  }
+}
+
+checkBackend();
