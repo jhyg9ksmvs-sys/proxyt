@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLAXK</title>
+<style>
+:root {
+  --bg:#08080d;
+  --panel:#12121d;
+  --accent:#9333ea;
+  --text:#ffffff;
+  --muted:#9999aa;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+  min-height:100vh;
+}
+header {
+  padding:24px 7%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid #252535;
+}
+.logo {
+  font-size:30px;
+  font-weight:900;
+  letter-spacing:5px;
+}
+.logo span {color:var(--accent)}
+#clock {color:var(--muted);text-align:right}
+main {max-width:1200px;margin:auto;padding:35px 6%}
+.hero {margin-bottom:30px}
+.hero h1 {font-size:42px;margin-bottom:8px}
+.hero p {color:var(--muted)}
+input {
+  width:100%;
+  padding:17px;
+  background:var(--panel);
+  color:white;
+  border:1px solid #343448;
+  border-radius:12px;
+  font-size:16px;
+  outline:none;
+}
+input:focus {border-color:var(--accent)}
+.controls {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:18px 0 30px;
+}
+button {
+  background:var(--panel);
+  color:white;
+  border:1px solid #343448;
+  padding:11px 17px;
+  border-radius:9px;
+  cursor:pointer;
+}
+button.active,button:hover {
+  background:var(--accent);
+  border-color:var(--accent);
+}
+h2 {margin-top:35px;font-size:21px}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+  gap:15px;
+}
+.item {
+  background:var(--panel);
+  border:1px solid #272738;
+  padding:19px;
+  border-radius:13px;
+  cursor:pointer;
+  transition:.2s;
+  min-height:115px;
+}
+.item:hover {
+  transform:translateY(-4px);
+  border-color:var(--accent);
+}
+.item strong {display:block;margin-top:12px}
+.item small {color:var(--muted)}
+.symbol {
+  font-size:27px;
+  font-weight:bold;
+  color:var(--accent);
+}
+.star {
+  float:right;
+  color:#facc15;
+  font-size:19px;
+  cursor:pointer;
+}
+footer {
+  text-align:center;
+  padding:35px;
+  color:var(--muted);
+}
+select {
+  background:var(--panel);
+  color:white;
+  border:1px solid #343448;
+  padding:10px;
+  border-radius:9px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">BLA<span>X</span>K</div>
+  <div id="clock"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Welcome to BLAXK.</h1>
+    <p>Your games. Your websites. Your space.</p>
+  </section>
+
+  <input id="search" placeholder="Search games and websites..." oninput="render()">
+
+  <div class="controls">
+    <button class="active" onclick="setTab('all',this)">Everything</button>
+    <button onclick="setTab('game',this)">Games</button>
+    <button onclick="setTab('site',this)">Websites</button>
+    <button onclick="setTab('favorites',this)">Favorites</button>
+    <button onclick="setTab('recent',this)">Recently played</button>
+
+    <select id="theme" onchange="changeTheme()">
+      <option value="purple">Purple theme</option>
+      <option value="blue">Blue theme</option>
+      <option value="red">Red theme</option>
+    </select>
+  </div>
+
+  <h2 id="sectionTitle">Your library</h2>
+  <div class="grid" id="library"></div>
+
+  <h2>Recently opened</h2>
+  <div class="grid" id="recent"></div>
+</main>
+
+<footer>BLAXK © 2026 | Made for gamers</footer>
+
+<script>
+const items = [
+  {name:"Roblox",type:"game",icon:"R",url:"https://www.roblox.com"},
+  {name:"Minecraft",type:"game",icon:"M",url:"https://www.minecraft.net"},
+  {name:"Geometry Dash",type:"game",icon:"GD",url:"https://store.steampowered.com/app/322170/Geometry_Dash/"},
+  {name:"Slope",type:"game",icon:"S",url:"https://www.crazygames.com/game/slope"},
+  {name:"Retro Bowl",type:"game",icon:"RB",url:"https://www.crazygames.com/game/retro-bowl"},
+  {name:"2048",type:"game",icon:"2048",url:"https://play2048.co/"},
+  {name:"Cookie Clicker",type:"game",icon:"CC",url:"https://orteil.dashnet.org/cookieclicker/"},
+
+  {name:"YouTube",type:"site",icon:"YT",url:"https://www.youtube.com"},
+  {name:"Spotify",type:"site",icon:"SP",url:"https://open.spotify.com"},
+  {name:"Discord",type:"site",icon:"DC",url:"https://discord.com/app"},
+  {name:"Chess.com",type:"site",icon:"CH",url:"https://www.chess.com"},
+  {name:"Twitch",type:"site",icon:"TW",url:"https://www.twitch.tv"},
+  {name:"Google",type:"site",icon:"G",url:"https://www.google.com"},
+  {name:"Poki",type:"site",icon:"PK",url:"https://poki.com"},
+  {name:"CrazyGames",type:"site",icon:"CG",url:"https://www.crazygames.com"},
+  {name:"GitHub",type:"site",icon:"GH",url:"https://github.com"}
+];
+
+let favorites = JSON.parse(localStorage.getItem("blaxk-favs") || "[]");
+let history = JSON.parse(localStorage.getItem("blaxk-recent") || "[]");
+let tab = "all";
+
+function save() {
+  localStorage.setItem("blaxk-favs",JSON.stringify(favorites));
+  localStorage.setItem("blaxk-recent",JSON.stringify(history));
+}
+
+function openItem(item) {
+  window.open(item.url,"_blank","noopener");
+  history = [item.name,...history.filter(x=>x!==item.name)].slice(0,6);
+  save();
+  render();
+}
+
+function toggleFavorite(name,event) {
+  event.stopPropagation();
+  favorites = favorites.includes(name)
+    ? favorites.filter(x=>x!==name)
+    : [...favorites,name];
+  save();
+  render();
+}
+
+function setTab(value,button) {
+  tab = value;
+  document.querySelectorAll(".controls button")
+    .forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  render();
+}
+
+function card(item) {
+  return `
+    <div class="item" onclick="openItem(items.find(x=>x.name==='${item.name}'))">
+      <span class="star" onclick="toggleFavorite('${item.name}',event)">
+        ${favorites.includes(item.name)?"★":"☆"}
+      </span>
+      <div class="symbol">${item.icon}</div>
+      <strong>${item.name}</strong>
+      <small>${item.type==="game"?"Game":"Website"}</small>
+    </div>`;
+}
+
+function render() {
+  const query = document.getElementById("search").value.toLowerCase();
+
+  let filtered = items.filter(item=>{
+    const matches = item.name.toLowerCase().includes(query);
+    if(tab==="game") return item.type==="game" && matches;
+    if(tab==="site") return item.type==="site" && matches;
+    if(tab==="favorites") return favorites.includes(item.name) && matches;
+    if(tab==="recent") return history.includes(item.name) && matches;
+    return matches;
+  });
+
+  document.getElementById("library").innerHTML =
+    filtered.length ? filtered.map(card).join("") :
+    "<p>No results found.</p>";
+
+  document.getElementById("sectionTitle").textContent =
+    tab==="all"?"Your library":
+    tab==="game"?"Games":
+    tab==="site"?"Websites":
+    tab==="favorites"?"Your favorites":"Recently opened";
+
+  document.getElementById("recent").innerHTML =
+    history.length
+      ? history.map(name=>card(items.find(x=>x.name===name))).join("")
+      : "<p>No recently opened websites yet.</p>";
+}
+
+function changeTheme() {
+  const colors = {
+    purple:"#9333ea",
+    blue:"#2563eb",
+    red:"#dc2626"
+  };
+  const choice=document.getElementById("theme").value;
+  document.documentElement.style.setProperty("--accent",colors[choice]);
+  localStorage.setItem("blaxk-theme",choice);
+}
+
+function updateClock() {
+  const now=new Date();
+  document.getElementById("clock").innerHTML =
+    now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+
+    "<br>"+now.toLocaleDateString();
+}
+
+const savedTheme=localStorage.getItem("blaxk-theme")||"purple";
+document.getElementById("theme").value=savedTheme;
+changeTheme();
+updateClock();
+setInterval(updateClock,1000);
+render();
+</script>
+</body>
+</html>
