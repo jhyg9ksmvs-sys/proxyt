@@ -168,14 +168,45 @@ function openPage(url){
  navigateTo(url);
 }
 
-function navigate(){
- let value=document.getElementById("address").value.trim();
- if(!value)return;
- if(!value.includes(".")||value.includes(" ")){
- value="https://www.google.com/search?q="+encodeURIComponent(value);
- }else if(!/^https?:\/\//i.test(value)){
- value="https://"+value;
- }
+
+async function navigate() {
+  let value = document.getElementById("address").value.trim();
+
+  if (!value) return;
+
+  if (!value.includes(".") || value.includes(" ")) {
+    value = "https://www.google.com/search?q=" +
+      encodeURIComponent(value);
+  } else if (!/^https?:\/\//i.test(value)) {
+    value = "https://" + value;
+  }
+
+  try {
+    const response = await fetch(
+      "https://proxyt-e8vh.onrender.com/api/validate",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ url: value })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.allowed) {
+      alert("This website isn't approved by BLAXK yet.");
+      return;
+    }
+
+    navigateTo(result.url);
+
+  } catch (error) {
+    alert("BLAXK backend connection failed.");
+  }
+}
+
  navigateTo(value);
 }
 
