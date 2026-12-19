@@ -313,15 +313,51 @@ function newTab() {
   goHome();
 }
 
+
 function renderTabs() {
   document.getElementById("tabs").innerHTML =
-    pages.map((page,index) => `
-      <div class="tab ${index === current ? "active" : ""}"
-           onclick="switchTab(${index})">
-        Tab ${index + 1}
+    pages.map((page, index) => `
+      <div class="tab ${index === current ? "active" : ""}">
+        <span onclick="switchTab(${index})">
+          Tab ${index + 1}
+        </span>
+        <button
+          onclick="closeTab(event, ${index})"
+          style="margin-left:8px;padding:3px 7px;background:#713bd1">
+          ×
+        </button>
       </div>
     `).join("");
 }
+
+function closeTab(event, index) {
+  event.stopPropagation();
+
+  if (pages.length === 1) {
+    pages[0] = {url:"",history:[],position:-1};
+    current = 0;
+    goHome();
+    renderTabs();
+    return;
+  }
+
+  pages.splice(index, 1);
+
+  if (current > index) {
+    current--;
+  } else if (current === index) {
+    current = Math.min(index, pages.length - 1);
+  }
+
+  renderTabs();
+
+  if (pages[current].url) {
+    showPage(pages[current].url);
+  } else {
+    goHome();
+  }
+}
+
 
 function switchTab(index) {
   if (!pages[index]) return;
