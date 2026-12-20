@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,7 +17,9 @@
   --muted:#aaaaaa;
 }
 
-* { box-sizing:border-box; }
+* {
+  box-sizing:border-box;
+}
 
 body {
   margin:0;
@@ -50,26 +53,21 @@ header {
 .tab {
   display:flex;
   align-items:center;
-  gap:12px;
+  gap:9px;
   padding:8px 12px;
   background:var(--card);
   border-radius:8px;
-  cursor:pointer;
   white-space:nowrap;
+  cursor:pointer;
 }
 
-.tab.active { background:var(--accent); }
-
-.close-tab {
-  background:transparent;
-  padding:2px 5px;
-  font-size:17px;
-  color:var(--text);
-  border-radius:4px;
+.tab.active {
+  background:var(--accent);
 }
 
-.close-tab:hover {
-  background:rgba(255,255,255,.2);
+.tab-close {
+  padding:2px 6px;
+  background:rgba(0,0,0,.25);
 }
 
 button {
@@ -81,7 +79,9 @@ button {
   background:#29293b;
 }
 
-button:hover { filter:brightness(1.2); }
+button:hover {
+  filter:brightness(1.2);
+}
 
 nav {
   display:flex;
@@ -102,7 +102,9 @@ nav {
   font-size:15px;
 }
 
-.primary { background:var(--accent); }
+.primary {
+  background:var(--accent);
+}
 
 #home {
   max-width:1150px;
@@ -110,7 +112,9 @@ nav {
   padding:25px;
 }
 
-h1 { font-size:34px; }
+h1 {
+  font-size:34px;
+}
 
 .search {
   width:100%;
@@ -124,17 +128,16 @@ h1 { font-size:34px; }
 
 .grid {
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
   gap:13px;
   margin-top:17px;
 }
 
 .item {
-  padding:20px;
+  padding:17px;
   background:var(--card);
   border:1px solid var(--border);
   border-radius:12px;
-  cursor:pointer;
 }
 
 .item:hover {
@@ -147,9 +150,13 @@ h1 { font-size:34px; }
   margin-bottom:8px;
 }
 
-.item small { color:var(--muted); }
+.item small {
+  color:var(--muted);
+}
 
-.section-title { margin-top:35px; }
+.section-title {
+  margin-top:35px;
+}
 
 #browser {
   width:100%;
@@ -158,11 +165,14 @@ h1 { font-size:34px; }
   background:white;
 }
 
-.hidden { display:none !important; }
+.hidden {
+  display:none !important;
+}
 
 #message {
   color:var(--muted);
   font-size:13px;
+  margin-top:25px;
 }
 
 .actions {
@@ -176,13 +186,26 @@ h1 { font-size:34px; }
   color:var(--muted);
   font-size:13px;
   margin-left:auto;
+  white-space:nowrap;
 }
 
 @media(max-width:600px) {
-  header { flex-wrap:wrap; }
-  nav { flex-wrap:wrap; }
-  #address { min-width:100%; order:2; }
-  #home { padding:17px; }
+  header {
+    flex-wrap:wrap;
+  }
+
+  nav {
+    flex-wrap:wrap;
+  }
+
+  #address {
+    min-width:100%;
+    order:2;
+  }
+
+  #home {
+    padding:17px;
+  }
 }
 </style>
 </head>
@@ -201,33 +224,39 @@ h1 { font-size:34px; }
   <button onclick="forward()">→</button>
   <button onclick="reload()">↻</button>
   <button onclick="goHome()">⌂</button>
-  <input id="address" placeholder="Search or enter a website">
+
+  <input
+    id="address"
+    placeholder="Search or enter a website"
+  >
+
   <button class="primary" onclick="navigate()">Go</button>
 </nav>
 
 <div id="home">
   <h1>Welcome to BLAXK</h1>
-  <p>Your games. Your websites. Your browser.</p>
+  <p>Your websites. Your browser.</p>
 
   <input
     id="search"
     class="search"
-    placeholder="Search games and websites..."
+    placeholder="Search websites..."
     oninput="renderItems()"
   >
 
   <div class="actions">
     <button onclick="showFavorites()">Favorites</button>
     <button onclick="showRecent()">Recently opened</button>
-    <button onclick="showAll()">All shortcuts</button>
+    <button onclick="showAll()">All websites</button>
     <button onclick="toggleTheme()">Change theme</button>
   </div>
 
   <h2 class="section-title">Explore websites</h2>
-<div class="grid" id="sites"></div>
+  <div class="grid" id="sites"></div>
 
   <p id="message">
-    Some websites block embedded browsing. Use Open Externally for those sites.
+    Some websites block embedded browsing.
+    Use Open Externally for those websites.
   </p>
 </div>
 
@@ -247,6 +276,8 @@ h1 { font-size:34px; }
 </div>
 
 <script>
+
+// WEBSITE SHORTCUTS
 
 const sites = [
   ["Example","https://example.com"],
@@ -273,92 +304,165 @@ const sites = [
   ["Photopea","https://www.photopea.com"]
 ];
 
+// BROWSER DATA
+
 let pages = [];
 let current = 0;
+
 let favorites = [];
 let recent = [];
+
 let showing = "all";
 let dark = true;
 
 const address = document.getElementById("address");
 const browser = document.getElementById("browser");
 
+// LOAD SAVED DATA
+
+try {
+  favorites = JSON.parse(localStorage.getItem("blaxkFavorites")) || [];
+  recent = JSON.parse(localStorage.getItem("blaxkRecent")) || [];
+} catch {
+  favorites = [];
+  recent = [];
+}
+
+function saveData() {
+  localStorage.setItem("blaxkFavorites", JSON.stringify(favorites));
+  localStorage.setItem("blaxkRecent", JSON.stringify(recent));
+}
+
+// URL HANDLING
+
 function normalizeUrl(value) {
   value = value.trim();
+
   if (!value) return null;
 
   if (!value.includes(".") || value.includes(" ")) {
-    return "https://www.google.com/search?q=" + encodeURIComponent(value);
+    return "https://www.google.com/search?q=" +
+      encodeURIComponent(value);
   }
 
-  if (!/^https?:\/\//i.test(value)) value = "https://" + value;
+  if (!/^https?:\/\//i.test(value)) {
+    value = "https://" + value;
+  }
 
   try {
     const parsed = new URL(value);
-    if (!["http:","https:"].includes(parsed.protocol)) return null;
+
+    if (!["http:","https:"].includes(parsed.protocol)) {
+      return null;
+    }
+
     return parsed.href;
   } catch {
     return null;
   }
 }
 
+// TABS
+
 function newTab() {
-  pages.push({url:"",history:[],position:-1});
+  pages.push({
+    url:"",
+    history:[],
+    position:-1
+  });
+
   current = pages.length - 1;
+
   renderTabs();
   goHome();
 }
 
 function renderTabs() {
-  document.getElementById("tabs").innerHTML =
-    pages.map((page,index) => `
-      <div class="tab ${index === current ? "active" : ""}"
-           onclick="switchTab(${index})">
-        <span>Tab ${index + 1}</span>
-        <button class="close-tab"
-          onclick="event.stopPropagation(); closeTab(${index})">×</button>
-      </div>
-    `).join("");
+  const tabs = document.getElementById("tabs");
+
+  tabs.innerHTML = "";
+
+  pages.forEach((page,index) => {
+    const tab = document.createElement("div");
+    tab.className = "tab" + (index === current ? " active" : "");
+
+    const label = document.createElement("span");
+    label.textContent = page.url
+      ? new URL(page.url).hostname
+      : "New Tab";
+
+    label.onclick = () => switchTab(index);
+
+    const close = document.createElement("button");
+    close.className = "tab-close";
+    close.textContent = "×";
+
+    close.onclick = event => closeTab(event,index);
+
+    tab.appendChild(label);
+    tab.appendChild(close);
+    tabs.appendChild(tab);
+  });
 }
 
-function closeTab(index) {
-  if (!pages[index]) return;
-  pages.splice(index,1);
+function closeTab(event,index) {
+  event.stopPropagation();
 
-  if (!pages.length) {
+  if (pages.length === 1) {
+    pages[0] = {
+      url:"",
+      history:[],
+      position:-1
+    };
+
     current = 0;
-    newTab();
+    goHome();
+    renderTabs();
     return;
   }
 
-  if (index < current) current--;
-  else if (index === current) current = Math.min(index,pages.length-1);
+  pages.splice(index,1);
+
+  if (current > index) {
+    current--;
+  } else if (current === index) {
+    current = Math.min(index,pages.length - 1);
+  }
 
   renderTabs();
-  const page = pages[current];
-  if (page.url) showPage(page.url);
-  else goHome();
+
+  if (pages[current].url) {
+    showPage(pages[current].url);
+  } else {
+    goHome();
+  }
 }
 
 function switchTab(index) {
   if (!pages[index]) return;
+
   current = index;
   renderTabs();
+
   const page = pages[current];
-  if (page.url) showPage(page.url);
-  else goHome();
+
+  if (page.url) {
+    showPage(page.url);
+  } else {
+    goHome();
+  }
 }
 
-function openPage(url) {
-  navigateTo(url);
-}
+// NAVIGATION
 
 function navigate() {
   const url = normalizeUrl(address.value);
+
   if (!url) {
     alert("Enter a valid website address.");
     return;
   }
+
   navigateTo(url);
 }
 
@@ -366,12 +470,19 @@ function navigateTo(url) {
   if (!pages.length) newTab();
 
   const page = pages[current];
-  page.history = page.history.slice(0,page.position+1);
+
+  page.history = page.history.slice(0,page.position + 1);
   page.history.push(url);
   page.position++;
   page.url = url;
 
-  recent = [url,...recent.filter(item => item !== url)].slice(0,15);
+  recent = [
+    url,
+    ...recent.filter(item => item !== url)
+  ].slice(0,20);
+
+  saveData();
+
   showPage(url);
   renderTabs();
 }
@@ -379,6 +490,7 @@ function navigateTo(url) {
 function showPage(url) {
   document.getElementById("home").classList.add("hidden");
   document.getElementById("viewer").classList.remove("hidden");
+
   browser.src = url;
   address.value = url;
 }
@@ -386,57 +498,57 @@ function showPage(url) {
 function goHome() {
   document.getElementById("viewer").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
+
   browser.src = "about:blank";
   address.value = "";
 }
 
 function back() {
   const page = pages[current];
+
   if (!page || page.position <= 0) return;
+
   page.position--;
   page.url = page.history[page.position];
+
   showPage(page.url);
+  renderTabs();
 }
 
 function forward() {
   const page = pages[current];
-  if (!page || page.position >= page.history.length-1) return;
+
+  if (!page || page.position >= page.history.length - 1) return;
+
   page.position++;
   page.url = page.history[page.position];
+
   showPage(page.url);
+  renderTabs();
 }
 
 function reload() {
-  const page = pages[current];
-  if (page && page.url) browser.src = page.url;
+  if (pages[current] && pages[current].url) {
+    browser.src = pages[current].url;
+  }
 }
 
 function openExternal() {
   const page = pages[current];
-  if (page && page.url) window.open(page.url,"_blank","noopener,noreferrer");
+
+  if (!page || !page.url) return;
+
+  window.open(page.url,"_blank","noopener,noreferrer");
 }
+
+// FAVORITES
 
 function favoriteCurrent() {
   const page = pages[current];
-  if (page && page.url) toggleFavorite(page.url);
-}
 
-function card(item) {
-  const name = item[0];
-  const url = item[1];
-  const favorite = favorites.includes(url);
+  if (!page || !page.url) return;
 
-  return `
-    <div class="item">
-      <strong onclick="openPage('${url}')">${name}</strong>
-      <small onclick="openPage('${url}')">Open in BLAXK</small>
-      <div class="actions">
-        <button onclick="openPage('${url}')">Inside</button>
-        <button onclick="window.open('${url}','_blank','noopener,noreferrer')">External</button>
-        <button onclick="toggleFavorite('${url}')">${favorite ? "★" : "☆"}</button>
-      </div>
-    </div>
-  `;
+  toggleFavorite(page.url);
 }
 
 function toggleFavorite(url) {
@@ -445,16 +557,75 @@ function toggleFavorite(url) {
   } else {
     favorites.push(url);
   }
+
+  saveData();
   renderItems();
 }
 
+// WEBSITE CARDS
+
+function card(item) {
+  const name = item[0];
+  const url = item[1];
+
+  const container = document.createElement("div");
+  container.className = "item";
+
+  const title = document.createElement("strong");
+  title.textContent = name;
+
+  const description = document.createElement("small");
+  description.textContent = "Open in BLAXK";
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+
+  const inside = document.createElement("button");
+  inside.textContent = "Inside";
+  inside.onclick = () => openPage(url);
+
+  const external = document.createElement("button");
+  external.textContent = "External";
+  external.onclick = () => {
+    window.open(url,"_blank","noopener,noreferrer");
+  };
+
+  const favorite = document.createElement("button");
+  favorite.textContent = favorites.includes(url) ? "★" : "☆";
+  favorite.onclick = () => toggleFavorite(url);
+
+  title.onclick = () => openPage(url);
+  description.onclick = () => openPage(url);
+
+  actions.appendChild(inside);
+  actions.appendChild(external);
+  actions.appendChild(favorite);
+
+  container.appendChild(title);
+  container.appendChild(description);
+  container.appendChild(actions);
+
+  return container;
+}
+
+function openPage(url) {
+  navigateTo(url);
+}
+
+// UPDATED WEBSITE DISPLAY
+
 function renderItems() {
-  const query = document.getElementById("search").value.toLowerCase();
+  const query = document
+    .getElementById("search")
+    .value
+    .toLowerCase();
 
   let list = sites;
 
   if (showing === "favorites") {
-    list = sites.filter(item => favorites.includes(item[1]));
+    list = sites.filter(item =>
+      favorites.includes(item[1])
+    );
   }
 
   if (showing === "recent") {
@@ -463,11 +634,20 @@ function renderItems() {
     );
   }
 
-  list = list.filter(item => item[0].toLowerCase().includes(query));
+  list = list.filter(item =>
+    item[0].toLowerCase().includes(query)
+  );
 
-  document.getElementById("games").innerHTML = "";
-  document.getElementById("sites").innerHTML = list.map(card).join("");
+  const container = document.getElementById("sites");
+
+  container.innerHTML = "";
+
+  list.forEach(item => {
+    container.appendChild(card(item));
+  });
 }
+
+// DISPLAY FILTERS
 
 function showFavorites() {
   showing = "favorites";
@@ -484,30 +664,51 @@ function showAll() {
   renderItems();
 }
 
+// THEMES
+
 function toggleTheme() {
   dark = !dark;
 
-  const theme = dark
-    ? {bg:"#08080d",panel:"#11111b",card:"#191925",accent:"#a970ff",text:"#ffffff",muted:"#aaaaaa"}
-    : {bg:"#eeeeF5",panel:"#ffffff",card:"#e0e0ed",accent:"#713bd1",text:"#15151d",muted:"#555566"};
-
-  const root = document.documentElement;
-  Object.entries(theme).forEach(([key,value]) =>
-    root.style.setProperty("--"+key,value)
-  );
+  if (dark) {
+    document.documentElement.style.setProperty("--bg","#08080d");
+    document.documentElement.style.setProperty("--panel","#11111b");
+    document.documentElement.style.setProperty("--card","#191925");
+    document.documentElement.style.setProperty("--border","#29293b");
+    document.documentElement.style.setProperty("--accent","#a970ff");
+    document.documentElement.style.setProperty("--text","#ffffff");
+    document.documentElement.style.setProperty("--muted","#aaaaaa");
+  } else {
+    document.documentElement.style.setProperty("--bg","#eeeeF5");
+    document.documentElement.style.setProperty("--panel","#ffffff");
+    document.documentElement.style.setProperty("--card","#e0e0ed");
+    document.documentElement.style.setProperty("--border","#ccccdd");
+    document.documentElement.style.setProperty("--accent","#713bd1");
+    document.documentElement.style.setProperty("--text","#15151d");
+    document.documentElement.style.setProperty("--muted","#555566");
+  }
 }
+
+// ADDRESS BAR
 
 address.addEventListener("keydown",event => {
-  if (event.key === "Enter") navigate();
+  if (event.key === "Enter") {
+    navigate();
+  }
 });
 
+// CLOCK
+
 function updateClock() {
-  document.getElementById("clock").textContent = new Date().toLocaleString();
+  document.getElementById("clock").textContent =
+    new Date().toLocaleString();
 }
+
+// STARTUP
 
 newTab();
 renderItems();
 updateClock();
+
 setInterval(updateClock,1000);
 
 </script>
