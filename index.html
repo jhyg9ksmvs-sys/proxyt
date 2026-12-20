@@ -1,212 +1,66 @@
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BLAXK Browser</title>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root {
-  --bg:#08080d;
-  --panel:#11111b;
-  --card:#191925;
-  --border:#29293b;
-  --accent:#a970ff;
-  --text:#ffffff;
-  --muted:#aaaaaa;
+  --bg:#08080d; --panel:#11111b; --card:#191925; --border:#29293b;
+  --accent:#a970ff; --text:#ffffff; --muted:#aaaaaa;
 }
-
 * { box-sizing:border-box; }
-
-body {
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:Arial,sans-serif;
-}
-
-header {
-  display:flex;
-  align-items:center;
-  gap:15px;
-  padding:15px 20px;
-  background:var(--panel);
-  border-bottom:1px solid var(--border);
-}
-
-.logo {
-  font-size:25px;
-  font-weight:900;
-  color:var(--accent);
-}
-
-.tabs {
-  display:flex;
-  gap:7px;
-  overflow:auto;
-  flex:1;
-}
-
-.tab {
-  display:flex;
-  align-items:center;
-  gap:9px;
-  padding:8px 12px;
-  background:var(--card);
-  border-radius:8px;
-  white-space:nowrap;
-  cursor:pointer;
-}
-
+body { margin:0; background:var(--bg); color:var(--text); font-family:Arial,sans-serif; }
+header { display:flex; align-items:center; gap:15px; padding:15px 20px; background:var(--panel); border-bottom:1px solid var(--border); }
+.logo { font-size:25px; font-weight:900; color:var(--accent); }
+.tabs { display:flex; gap:7px; overflow:auto; flex:1; }
+.tab { display:flex; align-items:center; gap:9px; padding:8px 12px; background:var(--card); border-radius:8px; white-space:nowrap; cursor:pointer; }
 .tab.active { background:var(--accent); }
-
-.tab-close {
-  padding:2px 6px;
-  background:rgba(0,0,0,.25);
-}
-
-button {
-  cursor:pointer;
-  border:0;
-  border-radius:8px;
-  padding:10px 13px;
-  color:white;
-  background:#29293b;
-}
-
+.tab-close { padding:2px 6px; background:rgba(0,0,0,.25); }
+button { cursor:pointer; border:0; border-radius:8px; padding:10px 13px; color:white; background:#29293b; }
 button:hover { filter:brightness(1.2); }
-
-nav {
-  display:flex;
-  gap:8px;
-  padding:12px;
-  background:var(--panel);
-  align-items:center;
-}
-
-#address {
-  flex:1;
-  min-width:80px;
-  padding:12px;
-  border-radius:9px;
-  border:1px solid var(--border);
-  background:var(--card);
-  color:var(--text);
-  font-size:15px;
-}
-
+nav { display:flex; gap:8px; padding:12px; background:var(--panel); align-items:center; }
+#address { flex:1; min-width:80px; padding:12px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:15px; }
 .primary { background:var(--accent); }
-
-#home {
-  max-width:1150px;
-  margin:auto;
-  padding:25px;
-}
-
+#home { max-width:1150px; margin:auto; padding:25px; }
 h1 { font-size:34px; }
-
-.search {
-  width:100%;
-  padding:15px;
-  border:1px solid var(--border);
-  border-radius:10px;
-  background:var(--card);
-  color:var(--text);
-  font-size:16px;
-}
-
-.grid {
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
-  gap:13px;
-  margin-top:17px;
-}
-
-.item {
-  padding:17px;
-  background:var(--card);
-  border:1px solid var(--border);
-  border-radius:12px;
-}
-
-.item:hover {
-  border-color:var(--accent);
-  transform:translateY(-2px);
-}
-
-.item strong {
-  display:block;
-  margin-bottom:8px;
-  cursor:pointer;
-}
-
-.item small {
-  color:var(--muted);
-  cursor:pointer;
-}
-
+.search { width:100%; padding:15px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:16px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:13px; margin-top:17px; }
+.item { padding:17px; background:var(--card); border:1px solid var(--border); border-radius:12px; }
+.item:hover { border-color:var(--accent); transform:translateY(-2px); }
+.item strong { display:block; margin-bottom:8px; cursor:pointer; }
+.item small { color:var(--muted); cursor:pointer; }
 .section-title { margin-top:35px; }
-
-#browser {
-  width:100%;
-  height:calc(100vh - 125px);
-  border:0;
-  background:white;
-}
-
+#browser { width:100%; height:calc(100vh - 125px); border:0; background:white; }
 .hidden { display:none !important; }
-
-#message {
-  color:var(--muted);
-  font-size:13px;
-  margin-top:25px;
-}
-
-.actions {
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  margin:15px 0;
-}
-
-#clock {
-  color:var(--muted);
-  font-size:13px;
-  margin-left:auto;
-  white-space:nowrap;
-}
-
+#message { color:var(--muted); font-size:13px; margin-top:25px; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; margin:15px 0; }
+#clock { color:var(--muted); font-size:13px; margin-left:auto; white-space:nowrap; }
+.account-panel { margin:22px 0; padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--panel); }
+.account-panel h2 { margin-top:0; }
+.account-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+.account-fields input { width:100%; padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--text); }
+#accountStatus { color:var(--muted); font-size:14px; min-height:20px; }
 @media(max-width:600px) {
-  header { flex-wrap:wrap; }
-  nav { flex-wrap:wrap; }
-  #address {
-    min-width:100%;
-    order:2;
-  }
-  #home { padding:17px; }
+  header { flex-wrap:wrap; } nav { flex-wrap:wrap; }
+  #address { min-width:100%; order:2; } #home { padding:17px; }
 }
 </style>
 </head>
-
 <body>
-
 <header>
   <div class="logo">BLAXK</div>
   <div class="tabs" id="tabs"></div>
   <button onclick="newTab()">+</button>
   <div id="clock"></div>
 </header>
-
 <nav>
   <button onclick="back()">←</button>
   <button onclick="forward()">→</button>
   <button onclick="reload()">↻</button>
   <button onclick="goHome()">⌂</button>
-
   <input id="address" placeholder="Search or enter a website">
-
   <button class="primary" onclick="navigate()">Go</button>
 </nav>
 
@@ -214,27 +68,35 @@ h1 { font-size:34px; }
   <h1>Welcome to BLAXK</h1>
   <p>Your websites. Your browser.</p>
 
-  <input
-    id="search"
-    class="search"
-    placeholder="Search websites and games..."
-    oninput="renderItems()"
-  >
+  <section class="account-panel">
+    <h2>BLAXK Account</h2>
+    <p id="accountStatus">Sign in or create an account to sync your favorites and recently opened websites.</p>
+    <div id="signedOut">
+      <div class="account-fields">
+        <input id="accountEmail" type="email" autocomplete="email" placeholder="Email address">
+        <input id="accountPassword" type="password" autocomplete="current-password" placeholder="Password (at least 6 characters)">
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="signUp()">Create account</button>
+        <button onclick="signIn()">Sign in</button>
+      </div>
+    </div>
+    <div id="signedIn" class="hidden">
+      <p id="accountIdentity"></p>
+      <button onclick="signOut()">Sign out</button>
+    </div>
+  </section>
 
+  <input id="search" class="search" placeholder="Search websites and games..." oninput="renderItems()">
   <div class="actions">
     <button onclick="showFavorites()">Favorites</button>
     <button onclick="showRecent()">Recently opened</button>
     <button onclick="showAll()">All websites</button>
     <button onclick="toggleTheme()">Change theme</button>
   </div>
-
   <h2 class="section-title">Explore BLAXK</h2>
   <div class="grid" id="sites"></div>
-
-  <p id="message">
-    Some websites block embedded browsing.
-    Use Open Externally for those websites.
-  </p>
+  <p id="message">Some websites block embedded browsing. Use Open Externally for those websites.</p>
 </div>
 
 <div id="viewer" class="hidden">
@@ -243,19 +105,15 @@ h1 { font-size:34px; }
     <button onclick="favoriteCurrent()">☆ Favorite</button>
     <button onclick="goHome()">Home</button>
   </div>
-
-  <iframe
-    id="browser"
-    title="BLAXK website viewer"
+  <iframe id="browser" title="BLAXK website viewer"
     sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-    referrerpolicy="strict-origin-when-cross-origin"
-  ></iframe>
+    referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 
 <script>
-
-// ALL BLAXK SHORTCUTS
-// Websites and games share the same grid.
+const SUPABASE_URL = "https://oenbjwjfzilpqtvsydlc.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__jr6d9KTLDEd1mYSfP4T7Q_gFLDFI6p";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const sites = [
   ["Example","https://example.com"],
@@ -279,426 +137,249 @@ const sites = [
   ["Squoosh","https://squoosh.app"],
   ["Internet Archive","https://archive.org/details/movies"],
   ["Photopea","https://www.photopea.com"],
-
-  // NEW GAMES
   ["Brick Buster","https://fastwebgames.com/games/brick-buster/?embed=1"],
   ["Tower Stack","https://fastwebgames.com/games/tower-stack/?embed=1"],
   ["Fruit Chop","https://fastwebgames.com/games/fruit-chop/?embed=1"],
   ["Sky Ace","https://fastwebgames.com/games/sky-ace/?embed=1"],
   ["Gem Swap","https://fastwebgames.com/games/gem-swap/?embed=1"],
   ["Mini Golf","https://fastwebgames.com/games/mini-golf/?embed=1"],
-  ["Crate Pusher","https://fastwebgames.com/games/crate-pusher/?embed=1"],
+  ["Crate Pusher","https://fastwebgames.com/games/crate-pusher/?embed=1"]
 ];
 
-// BROWSER DATA
-
-let pages = [];
-let current = 0;
-
-let favorites = [];
-let recent = [];
-
-let showing = "all";
-let dark = true;
-
+let pages = [], current = 0, favorites = [], recent = [], showing = "all", dark = true;
+let currentUser = null;
 const address = document.getElementById("address");
 const browser = document.getElementById("browser");
-
-// LOAD SAVED DATA
+const accountStatus = document.getElementById("accountStatus");
 
 try {
   favorites = JSON.parse(localStorage.getItem("blaxkFavorites")) || [];
   recent = JSON.parse(localStorage.getItem("blaxkRecent")) || [];
-} catch {
-  favorites = [];
-  recent = [];
-}
+} catch { favorites = []; recent = []; }
 
-function saveData() {
-  localStorage.setItem("blaxkFavorites",JSON.stringify(favorites));
-  localStorage.setItem("blaxkRecent",JSON.stringify(recent));
+function saveLocalData() {
+  localStorage.setItem("blaxkFavorites", JSON.stringify(favorites));
+  localStorage.setItem("blaxkRecent", JSON.stringify(recent));
 }
+function setAccountMessage(message) { accountStatus.textContent = message; }
 
-// URL HANDLING
+async function syncToCloud() {
+  if (!currentUser) return;
+  const { error } = await supabaseClient.from("user_data").upsert({
+    user_id: currentUser.id, favorites, recent, updated_at: new Date().toISOString()
+  }, { onConflict: "user_id" });
+  if (error) setAccountMessage("Cloud sync issue: " + error.message);
+}
+async function loadCloudData() {
+  if (!currentUser) return;
+  const { data, error } = await supabaseClient.from("user_data")
+    .select("favorites,recent").eq("user_id", currentUser.id).maybeSingle();
+  if (error) { setAccountMessage("Could not load synced data: " + error.message); return; }
+  if (data) {
+    favorites = Array.isArray(data.favorites) ? data.favorites : [];
+    recent = Array.isArray(data.recent) ? data.recent : [];
+    saveLocalData();
+    renderItems();
+  } else {
+    await syncToCloud();
+  }
+}
+function updateAccountUI() {
+  document.getElementById("signedOut").classList.toggle("hidden", !!currentUser);
+  document.getElementById("signedIn").classList.toggle("hidden", !currentUser);
+  document.getElementById("accountIdentity").textContent = currentUser ? "Signed in as " + currentUser.email : "";
+  if (currentUser) setAccountMessage("Your BLAXK account is signed in.");
+}
+async function signUp() {
+  const email = document.getElementById("accountEmail").value.trim();
+  const password = document.getElementById("accountPassword").value;
+  if (!email || password.length < 6) {
+    setAccountMessage("Enter a valid email and a password with at least 6 characters.");
+    return;
+  }
+  const { data, error } = await supabaseClient.auth.signUp({ email, password });
+  if (error) { setAccountMessage(error.message); return; }
+  if (data.session) {
+    currentUser = data.user;
+    updateAccountUI();
+    await loadCloudData();
+    setAccountMessage("Account created and signed in.");
+  } else {
+    setAccountMessage("Account created. Check your email to confirm it, then sign in here.");
+  }
+}
+async function signIn() {
+  const email = document.getElementById("accountEmail").value.trim();
+  const password = document.getElementById("accountPassword").value;
+  if (!email || !password) { setAccountMessage("Enter your email and password."); return; }
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) { setAccountMessage(error.message); return; }
+  currentUser = data.user;
+  updateAccountUI();
+  await loadCloudData();
+}
+async function signOut() {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) { setAccountMessage(error.message); return; }
+  currentUser = null;
+  updateAccountUI();
+  setAccountMessage("You are signed out. Your last local favorites remain on this device.");
+}
+async function initializeAuth() {
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) setAccountMessage(error.message);
+  currentUser = data.session ? data.session.user : null;
+  updateAccountUI();
+  if (currentUser) await loadCloudData();
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    currentUser = session ? session.user : null;
+    updateAccountUI();
+    if (currentUser) setTimeout(() => loadCloudData(), 0);
+  });
+}
 
 function normalizeUrl(value) {
   value = value.trim();
-
   if (!value) return null;
-
-  if (!value.includes(".") || value.includes(" ")) {
-    return "https://www.google.com/search?q=" +
-      encodeURIComponent(value);
-  }
-
-  if (!/^https?:\/\//i.test(value)) {
-    value = "https://" + value;
-  }
-
+  if (!value.includes(".") || value.includes(" ")) return "https://www.google.com/search?q=" + encodeURIComponent(value);
+  if (!/^https?:\/\//i.test(value)) value = "https://" + value;
   try {
     const parsed = new URL(value);
-
-    if (!["http:","https:"].includes(parsed.protocol)) {
-      return null;
-    }
-
+    if (!["http:","https:"].includes(parsed.protocol)) return null;
     return parsed.href;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
-
-// TABS
-
 function newTab() {
-  pages.push({
-    url:"",
-    history:[],
-    position:-1
-  });
-
+  pages.push({url:"",history:[],position:-1});
   current = pages.length - 1;
-
-  renderTabs();
-  goHome();
+  renderTabs(); goHome();
 }
-
 function renderTabs() {
   const tabs = document.getElementById("tabs");
-
   tabs.innerHTML = "";
-
   pages.forEach((page,index) => {
     const tab = document.createElement("div");
     tab.className = "tab" + (index === current ? " active" : "");
-
     const label = document.createElement("span");
-    label.textContent = page.url
-      ? new URL(page.url).hostname
-      : "New Tab";
-
+    label.textContent = page.url ? new URL(page.url).hostname : "New Tab";
     label.onclick = () => switchTab(index);
-
     const close = document.createElement("button");
-    close.className = "tab-close";
-    close.textContent = "×";
-
+    close.className = "tab-close"; close.textContent = "×";
     close.onclick = event => closeTab(event,index);
-
-    tab.appendChild(label);
-    tab.appendChild(close);
-    tabs.appendChild(tab);
+    tab.appendChild(label); tab.appendChild(close); tabs.appendChild(tab);
   });
 }
-
 function closeTab(event,index) {
   event.stopPropagation();
-
   if (pages.length === 1) {
-    pages[0] = {
-      url:"",
-      history:[],
-      position:-1
-    };
-
-    current = 0;
-    goHome();
-    renderTabs();
-    return;
+    pages[0] = {url:"",history:[],position:-1}; current = 0; goHome(); renderTabs(); return;
   }
-
   pages.splice(index,1);
-
-  if (current > index) {
-    current--;
-  } else if (current === index) {
-    current = Math.min(index,pages.length - 1);
-  }
-
+  if (current > index) current--;
+  else if (current === index) current = Math.min(index,pages.length - 1);
   renderTabs();
-
-  if (pages[current].url) {
-    showPage(pages[current].url);
-  } else {
-    goHome();
-  }
+  if (pages[current].url) showPage(pages[current].url); else goHome();
 }
-
 function switchTab(index) {
   if (!pages[index]) return;
-
-  current = index;
-  renderTabs();
-
-  const page = pages[current];
-
-  if (page.url) {
-    showPage(page.url);
-  } else {
-    goHome();
-  }
+  current = index; renderTabs();
+  if (pages[current].url) showPage(pages[current].url); else goHome();
 }
-
-// NAVIGATION
-
 function navigate() {
   const url = normalizeUrl(address.value);
-
-  if (!url) {
-    alert("Enter a valid website address.");
-    return;
-  }
-
+  if (!url) { alert("Enter a valid website address."); return; }
   navigateTo(url);
 }
-
 function navigateTo(url) {
   if (!pages.length) newTab();
-
   const page = pages[current];
-
   page.history = page.history.slice(0,page.position + 1);
-  page.history.push(url);
-  page.position++;
-  page.url = url;
-
-  recent = [
-    url,
-    ...recent.filter(item => item !== url)
-  ].slice(0,20);
-
-  saveData();
-
-  showPage(url);
-  renderTabs();
+  page.history.push(url); page.position++; page.url = url;
+  recent = [url, ...recent.filter(item => item !== url)].slice(0,20);
+  saveLocalData(); syncToCloud();
+  showPage(url); renderTabs();
 }
-
 function showPage(url) {
   document.getElementById("home").classList.add("hidden");
   document.getElementById("viewer").classList.remove("hidden");
-
-  browser.src = url;
-  address.value = url;
+  browser.src = url; address.value = url;
 }
-
 function goHome() {
   document.getElementById("viewer").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
-
-  browser.src = "about:blank";
-  address.value = "";
+  browser.src = "about:blank"; address.value = "";
 }
-
 function back() {
   const page = pages[current];
-
   if (!page || page.position <= 0) return;
-
-  page.position--;
-  page.url = page.history[page.position];
-
-  showPage(page.url);
-  renderTabs();
+  page.position--; page.url = page.history[page.position];
+  showPage(page.url); renderTabs();
 }
-
 function forward() {
   const page = pages[current];
-
   if (!page || page.position >= page.history.length - 1) return;
-
-  page.position++;
-  page.url = page.history[page.position];
-
-  showPage(page.url);
-  renderTabs();
+  page.position++; page.url = page.history[page.position];
+  showPage(page.url); renderTabs();
 }
-
-function reload() {
-  if (pages[current] && pages[current].url) {
-    browser.src = pages[current].url;
-  }
-}
-
+function reload() { if (pages[current] && pages[current].url) browser.src = pages[current].url; }
 function openExternal() {
   const page = pages[current];
-
-  if (!page || !page.url) return;
-
-  window.open(page.url,"_blank","noopener,noreferrer");
+  if (page && page.url) window.open(page.url,"_blank","noopener,noreferrer");
 }
-
-// FAVORITES
-
 function favoriteCurrent() {
   const page = pages[current];
-
-  if (!page || !page.url) return;
-
-  toggleFavorite(page.url);
+  if (page && page.url) toggleFavorite(page.url);
 }
-
 function toggleFavorite(url) {
-  if (favorites.includes(url)) {
-    favorites = favorites.filter(item => item !== url);
-  } else {
-    favorites.push(url);
-  }
-
-  saveData();
-  renderItems();
+  if (favorites.includes(url)) favorites = favorites.filter(item => item !== url);
+  else favorites.push(url);
+  saveLocalData(); syncToCloud(); renderItems();
 }
-
-// WEBSITE AND GAME CARDS
-
 function card(item) {
-  const name = item[0];
-  const url = item[1];
-
-  const container = document.createElement("div");
-  container.className = "item";
-
-  const title = document.createElement("strong");
-  title.textContent = name;
-
-  const description = document.createElement("small");
-  description.textContent = "Open in BLAXK";
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  const inside = document.createElement("button");
-  inside.textContent = "Inside";
-  inside.onclick = () => openPage(url);
-
-  const external = document.createElement("button");
-  external.textContent = "External";
-  external.onclick = () => {
-    window.open(url,"_blank","noopener,noreferrer");
-  };
-
-  const favorite = document.createElement("button");
-  favorite.textContent = favorites.includes(url) ? "★" : "☆";
+  const name = item[0], url = item[1];
+  const container = document.createElement("div"); container.className = "item";
+  const title = document.createElement("strong"); title.textContent = name;
+  const description = document.createElement("small"); description.textContent = "Open in BLAXK";
+  const actions = document.createElement("div"); actions.className = "actions";
+  const inside = document.createElement("button"); inside.textContent = "Inside"; inside.onclick = () => openPage(url);
+  const external = document.createElement("button"); external.textContent = "External";
+  external.onclick = () => window.open(url,"_blank","noopener,noreferrer");
+  const favorite = document.createElement("button"); favorite.textContent = favorites.includes(url) ? "★" : "☆";
   favorite.onclick = () => toggleFavorite(url);
-
-  title.onclick = () => openPage(url);
-  description.onclick = () => openPage(url);
-
-  actions.appendChild(inside);
-  actions.appendChild(external);
-  actions.appendChild(favorite);
-
-  container.appendChild(title);
-  container.appendChild(description);
-  container.appendChild(actions);
-
+  title.onclick = () => openPage(url); description.onclick = () => openPage(url);
+  actions.appendChild(inside); actions.appendChild(external); actions.appendChild(favorite);
+  container.appendChild(title); container.appendChild(description); container.appendChild(actions);
   return container;
 }
-
-function openPage(url) {
-  navigateTo(url);
-}
-
-// DISPLAY EVERYTHING IN ONE GRID
-
+function openPage(url) { navigateTo(url); }
 function renderItems() {
-  const query = document
-    .getElementById("search")
-    .value
-    .toLowerCase();
-
+  const query = document.getElementById("search").value.toLowerCase();
   let list = sites;
-
-  if (showing === "favorites") {
-    list = sites.filter(item =>
-      favorites.includes(item[1])
-    );
-  }
-
-  if (showing === "recent") {
-    list = recent.map(url =>
-      sites.find(item => item[1] === url) || [url,url]
-    );
-  }
-
-  list = list.filter(item =>
-    item[0].toLowerCase().includes(query)
-  );
-
-  const container = document.getElementById("sites");
-
-  container.innerHTML = "";
-
-  list.forEach(item => {
-    container.appendChild(card(item));
-  });
+  if (showing === "favorites") list = sites.filter(item => favorites.includes(item[1]));
+  if (showing === "recent") list = recent.map(url => sites.find(item => item[1] === url) || [url,url]);
+  list = list.filter(item => item[0].toLowerCase().includes(query));
+  const container = document.getElementById("sites"); container.innerHTML = "";
+  list.forEach(item => container.appendChild(card(item)));
 }
-
-// DISPLAY FILTERS
-
-function showFavorites() {
-  showing = "favorites";
-  renderItems();
-}
-
-function showRecent() {
-  showing = "recent";
-  renderItems();
-}
-
-function showAll() {
-  showing = "all";
-  renderItems();
-}
-
-// THEMES
-
+function showFavorites() { showing = "favorites"; renderItems(); }
+function showRecent() { showing = "recent"; renderItems(); }
+function showAll() { showing = "all"; renderItems(); }
 function toggleTheme() {
   dark = !dark;
-
-  if (dark) {
-    document.documentElement.style.setProperty("--bg","#08080d");
-    document.documentElement.style.setProperty("--panel","#11111b");
-    document.documentElement.style.setProperty("--card","#191925");
-    document.documentElement.style.setProperty("--border","#29293b");
-    document.documentElement.style.setProperty("--accent","#a970ff");
-    document.documentElement.style.setProperty("--text","#ffffff");
-    document.documentElement.style.setProperty("--muted","#aaaaaa");
-  } else {
-    document.documentElement.style.setProperty("--bg","#eeeeF5");
-    document.documentElement.style.setProperty("--panel","#ffffff");
-    document.documentElement.style.setProperty("--card","#e0e0ed");
-    document.documentElement.style.setProperty("--border","#ccccdd");
-    document.documentElement.style.setProperty("--accent","#713bd1");
-    document.documentElement.style.setProperty("--text","#15151d");
-    document.documentElement.style.setProperty("--muted","#555566");
-  }
+  const values = dark
+    ? ["#08080d","#11111b","#191925","#29293b","#a970ff","#ffffff","#aaaaaa"]
+    : ["#eeeeF5","#ffffff","#e0e0ed","#ccccdd","#713bd1","#15151d","#555566"];
+  ["--bg","--panel","--card","--border","--accent","--text","--muted"].forEach((key,i) =>
+    document.documentElement.style.setProperty(key,values[i]));
 }
-
-// ADDRESS BAR
-
-address.addEventListener("keydown",event => {
-  if (event.key === "Enter") {
-    navigate();
-  }
-});
-
-// CLOCK
-
-function updateClock() {
-  document.getElementById("clock").textContent =
-    new Date().toLocaleString();
-}
-
-// STARTUP
+address.addEventListener("keydown",event => { if (event.key === "Enter") navigate(); });
+function updateClock() { document.getElementById("clock").textContent = new Date().toLocaleString(); }
 
 newTab();
 renderItems();
 updateClock();
-
 setInterval(updateClock,1000);
-
+initializeAuth();
 </script>
-
 </body>
 </html>
-
