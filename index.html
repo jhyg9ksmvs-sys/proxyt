@@ -5556,7 +5556,7 @@ moderatorDashboard.innerHTML = `
 
     <button
       class="primary"
-      onclick="refreshModeratorDashboard()">
+      onclick="refreshModeratorDashboard(); if (bannedUsersPageOpen) loadBannedUsers()">
       ↻ Refresh
     </button>
 
@@ -6943,6 +6943,7 @@ switchModPage = function(page) {
   modPageBeforeBans(page);
 
   bannedUsersPageOpen = page === "bans";
+  if (!bannedUsersPageOpen) resetLiftDialog();
 
   bannedUsersTab.classList.toggle(
     "selected",
@@ -7133,218 +7134,151 @@ renderModeratorReports = function(reports) {
 };
 
 // LOAD BANNED USERS
+const liftDialog = document.createElement("dialog");
+liftDialog.setAttribute("aria-labelledby","liftHeading");
+liftDialog.style.cssText = "background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:16px;width:min(420px,92vw);padding:22px;overflow-wrap:anywhere";
+liftDialog.innerHTML = `
+  <form>
+    <h2 id="liftHeading"></h2>
+    <p id="liftSummary"></p>
+    <label for="liftReason">Reason for the staff log (5 to 500 characters)</label>
+    <textarea id="liftReason" autofocus required maxlength="500" rows="4"
+      style="display:block;width:100%;margin:12px 0;padding:12px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit"></textarea>
+    <p role="alert" style="color:var(--text)"></p>
+    <button type="button">Cancel</button>
+    <button type="submit" class="unban-button">Lift chat ban</button>
+  </form>`;
+document.body.append(liftDialog);
+const liftForm = liftDialog.querySelector("form");
+const liftReason = liftForm.querySelector("textarea");
+const liftError = liftForm.querySelector("[role=alert]");
+const liftSubmit = liftForm.querySelector("[type=submit]");
+const liftCancel = liftForm.querySelector("[type=button]");
+let liftSelection = null;
+
+function resetLiftDialog() {
+  liftSelection = null;
+  if (liftDialog.open) liftDialog.close();
+  liftForm.reset();
+  liftError.textContent = "";
+  liftDialog.querySelector("h2").textContent = "";
+  liftDialog.querySelector("#liftSummary").textContent = "";
+  liftSubmit.disabled = liftCancel.disabled = liftReason.disabled = false;
+}
+liftCancel.onclick = resetLiftDialog;
+liftDialog.oncancel = event => {
+  event.preventDefault();
+  if (!liftSubmit.disabled) resetLiftDialog();
+};
+
+function showLiftDialog(ban, userId) {
+  if (!staffAccess || currentUser?.id !== userId || liftDialog.open) return;
+  liftSelection = {ban,userId};
+  liftDialog.querySelector("h2").textContent =
+    "Unban @" + (ban.username || "unknown") + "?";
+  liftDialog.querySelector("#liftSummary").textContent =
+    (ban.permanent ? "Permanent" : "Temporary") + " public chat ban #" +
+    ban.ban_id + " · " + (ban.reason || "No reason recorded");
+  liftDialog.showModal();
+}
+
+liftForm.onsubmit = async event => {
+  event.preventDefault();
+  const selection = liftSelection;
+  if (!selection || liftSubmit.disabled) return;
+  if (!staffAccess || currentUser?.id !== selection.userId) return resetLiftDialog();
+  const reason = liftReason.value.trim();
+  if (Array.from(reason).length < 5 || Array.from(reason).length > 500) {
+    liftError.textContent = "Enter a reason between 5 and 500 characters.";
+    liftReason.focus();
+    return;
+  }
+  liftSubmit.disabled = liftCancel.disabled = liftReason.disabled = true;
+  liftError.textContent = "Saving…";
+  try {
+    const {error} = await supabaseClient.rpc("blaxk_unban", {
+      target_ban: selection.ban.ban_id,
+      unban_reason: reason
+    });
+    if (error) throw error;
+  } catch (error) {
+    if (selection !== liftSelection) return;
+    liftError.textContent = error.message || "Could not confirm the change. Refresh the list.";
+    liftSubmit.disabled = liftCancel.disabled = liftReason.disabled = false;
+    return;
+  }
+  if (selection !== liftSelection) return;
+  resetLiftDialog();
+  await Promise.allSettled([loadBannedUsers(), refreshModeratorDashboard(), checkBlaxkBan()]);
+  if (staffAccess && currentUser?.id === selection.userId)
+    alert("Chat ban lifted. The reason was saved in staff history.");
+};
 
 async function loadBannedUsers() {
-
   if (!currentUser || !staffAccess) return;
-
   const userId = currentUser.id;
-
   const version = ++banListVersion;
-
-  bannedUsersList.textContent =
-    "Loading banned users...";
-
+  const valid = () => version === banListVersion && currentUser?.id === userId && staffAccess;
+  if (!bannedUsersList.childElementCount) bannedUsersList.textContent = "Loading active bans…";
   try {
-
-    const { data:roleData,error:roleError } =
-      await supabaseClient
-        .from("blaxk_roles")
-        .select("role")
-        .eq("user_id",userId)
-        .maybeSingle();
-
+    const {data:roleData,error:roleError} = await supabaseClient
+      .from("blaxk_roles").select("role").eq("user_id",userId).maybeSingle();
+    if (!valid()) return;
     if (roleError) throw roleError;
-
-    if (
-      !["owner","admin","moderator"]
-        .includes(roleData?.role)
-    ) {
-
-      bannedUsersList.textContent = "Access denied.";
-
-      return;
-
+    const role = roleData?.role;
+    if (!["owner","admin","moderator"].includes(role)) throw new Error("Staff access required");
+    const bans = [];
+    for (let start = 0; ; start += 100) {
+      const {data,error} = await supabaseClient.rpc("get_blaxk_ban_list")
+        .order("banned_at",{ascending:false}).order("ban_id",{ascending:false})
+        .range(start,start+99);
+      if (!valid()) return;
+      if (error) throw error;
+      bans.push(...data);
+      if (data.length < 100) break;
     }
-
-    const { data,error } = await supabaseClient
-      .from("chat_bans")
-      .select(`
-        id,
-        user_id,
-        reason,
-        permanent,
-        expires_at,
-        created_at,
-        revoked_at
-      `)
-      .is("revoked_at",null)
-      .or(
-        "permanent.eq.true,expires_at.gt." +
-        new Date().toISOString()
-      )
-      .order("created_at",{ascending:false})
-      .limit(100);
-
-    if (error) throw error;
-
-    if (
-      version !== banListVersion ||
-      currentUser?.id !== userId ||
-      !staffAccess
-    ) return;
-
-    const bans = data || [];
-
-    if (!bans.length) {
-
-      bannedUsersList.textContent =
-        "✅ No active chat bans.";
-
-      return;
-
+    const content = document.createDocumentFragment();
+    const heading = document.createElement("h3");
+    heading.textContent = bans.length ? "Active public chat bans (" + bans.length + ")" : "No active chat bans.";
+    content.append(heading);
+    if (role === "admin" && bans.length) {
+      const note = document.createElement("p");
+      note.textContent = "Admins can lift moderator-issued bans on lower ranks. Permissions are checked when you submit.";
+      content.append(note);
     }
-
-    const ids = [
-      ...new Set(bans.map(ban => ban.user_id))
-    ];
-
-    const { data:profiles,error:profileError } =
-      await supabaseClient
-        .from("profiles")
-        .select("id,username")
-        .in("id",ids);
-
-    if (profileError) throw profileError;
-
-    if (
-      version !== banListVersion ||
-      currentUser?.id !== userId ||
-      !staffAccess
-    ) return;
-
-    bannedUsersList.replaceChildren();
-
-    bans.forEach(ban => {
-
-      const profile = (profiles || []).find(
-        item => item.id === ban.user_id
-      );
-
+    for (const ban of bans) {
       const card = document.createElement("div");
-
       card.className = "banned-user-card";
-
       const name = document.createElement("h3");
-
-      name.textContent =
-        "@" + (profile?.username || "Unknown user");
-
+      name.style.cssText = "display:flex;align-items:center;gap:10px";
+      name.append(createAvatar(ban,ban.banned_user_id,36),"@" + (ban.username || "Unknown user"));
       const label = document.createElement("span");
-
       label.className = "ban-label";
-
-      label.textContent = ban.permanent
-        ? "PERMANENT BAN"
-        : "TEMPORARY BAN";
-
-      const reason = document.createElement("p");
-
-      reason.textContent =
-        "Reason: " + ban.reason;
-
-      const issued = document.createElement("p");
-
-      issued.className = "muted";
-
-      issued.textContent =
-        "Issued: " +
-        new Date(ban.created_at).toLocaleString();
-
-      const expires = document.createElement("p");
-
-      expires.textContent = ban.permanent
-        ? "Expires: Never"
-        : "Expires: " +
-          new Date(ban.expires_at).toLocaleString();
-
-      card.append(
-        name,
-        label,
-        reason,
-        issued,
-        expires
-      );
-
-      // OWNER AND ADMIN UNBAN BUTTON
-
-      if (
-        ["owner","admin"].includes(roleData.role) &&
-        ban.user_id !== userId
-      ) {
-
-        const unban = document.createElement("button");
-
-        unban.className = "unban-button";
-
-        unban.textContent = "🔓 Unban User";
-
-        unban.onclick = async () => {
-
-          if (!confirm(
-            "Remove this user's chat ban?"
-          )) return;
-
-          unban.disabled = true;
-
-          try {
-
-            const { error } = await supabaseClient
-              .rpc("revoke_chat_ban", {
-
-                target_ban:ban.id
-
-              });
-
-            if (error) throw error;
-
-            alert("User unbanned successfully.");
-
-            await loadBannedUsers();
-
-            await refreshModeratorDashboard();
-
-          } catch (error) {
-
-            alert("Unban failed: " + error.message);
-
-          } finally {
-
-            unban.disabled = false;
-
-          }
-
-        };
-
-        card.appendChild(unban);
-
+      label.textContent = ban.permanent ? "PERMANENT" : "TEMPORARY";
+      card.append(name,label);
+      for (const line of [
+        "Reason: " + (ban.reason || "Not recorded"),
+        "Issued by " + (ban.moderator_name ? "@" + ban.moderator_name : "unknown staff") +
+          " · " + new Date(ban.banned_at).toLocaleString(),
+        ban.permanent ? "Expires: Never" : "Expires: " + new Date(ban.expires_at).toLocaleString()
+      ]) {
+        const p = document.createElement("p");
+        p.textContent = line;
+        card.append(p);
       }
-
-      bannedUsersList.appendChild(card);
-
-    });
-
-  } catch (error) {
-
-    if (version === banListVersion) {
-
-      bannedUsersList.textContent =
-        "Error: " + error.message;
-
+      if (role === "owner" || (role === "admin" && ban.banned_user_id !== userId)) {
+        const button = document.createElement("button");
+        button.className = "unban-button";
+        button.textContent = "Unban User";
+        button.onclick = () => showLiftDialog(ban,userId);
+        card.append(button);
+      }
+      content.append(card);
     }
-
+    bannedUsersList.replaceChildren(content);
+  } catch (error) {
+    if (valid()) bannedUsersList.textContent = "Could not load bans. " + error.message;
   }
-
 }
 
 // CHECK CURRENT USER BAN
@@ -7527,6 +7461,7 @@ function clearBlaxkBanData() {
 
   banRequestVersion++;
 
+  resetLiftDialog();
   banListVersion++;
 
   activeBlaxkBan = null;
@@ -7561,6 +7496,7 @@ const moderatorClearBeforeBans =
 
 closeModeratorAccess = function() {
 
+  resetLiftDialog();
   banListVersion++;
 
   bannedUsersPageOpen = false;
