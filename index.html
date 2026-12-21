@@ -6901,5 +6901,892 @@ if (supabaseClient) {
 setTimeout(checkUserPenalties,1000);
 
 </script>
+  <style>
+
+.ban-controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:12px;
+}
+
+.ban-controls select {
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px;
+}
+
+.ban-button {
+  background:#b91c1c;
+  color:white;
+  font-weight:bold;
+}
+
+.permanent-ban-button {
+  background:#700b20;
+  border:1px solid #ff5050;
+  color:white;
+  font-weight:bold;
+}
+
+.banned-user-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-left:4px solid #ef4444;
+  border-radius:12px;
+  padding:18px;
+  margin-bottom:15px;
+  overflow-wrap:anywhere;
+}
+
+.banned-user-card h3 {
+  margin-top:0;
+}
+
+.ban-label {
+  background:#42131b;
+  color:#ff7777;
+  border:1px solid #ef4444;
+  border-radius:7px;
+  padding:5px 10px;
+  font-size:12px;
+  font-weight:bold;
+  display:inline-block;
+}
+
+.unban-button {
+  background:#15803d;
+  color:white;
+  font-weight:bold;
+}
+
+#banNotification {
+  padding:20px;
+  background:#310d16;
+  border:1px solid #ef4444;
+  border-radius:14px;
+  color:#ffaaaa;
+  margin-bottom:15px;
+}
+
+#banNotification h2 {
+  color:#ff5555;
+  margin-top:0;
+}
+
+#banCountdown {
+  font-size:26px;
+  font-weight:900;
+  color:#ff6666;
+  margin:15px 0;
+  font-variant-numeric:tabular-nums;
+}
+
+#bannedUsersList {
+  max-height:500px;
+  overflow-y:auto;
+}
+
+</style>
+
+<script>
+
+// BLAXK CHAT BAN SYSTEM
+
+let activeBlaxkBan = null;
+let banAccountId = null;
+let banRequestVersion = 0;
+let banListVersion = 0;
+let bannedUsersPageOpen = false;
+
+// BAN NOTIFICATION
+
+const banNotification =
+  document.createElement("div");
+
+banNotification.id = "banNotification";
+
+banNotification.classList.add("hidden");
+
+banNotification.innerHTML = `
+
+  <h2 id="banTitle">
+    🔨 Chat Restricted
+  </h2>
+
+  <p id="banReason"></p>
+
+  <p id="banIssued"></p>
+
+  <div id="banCountdown"></div>
+
+  <p>
+    You can still access games and other
+    BLAXK features.
+  </p>
+
+`;
+
+document.getElementById("chatMessages")
+  .before(banNotification);
+
+// CREATE BANNED USERS TAB
+
+const bannedUsersTab =
+  document.createElement("button");
+
+bannedUsersTab.id = "bannedUsersTab";
+
+bannedUsersTab.textContent = "🔨 Banned Users";
+
+bannedUsersTab.onclick = () => {
+
+  switchModPage("bans");
+
+};
+
+document.querySelector("#moderatorDashboard .mod-tabs")
+  .appendChild(bannedUsersTab);
+
+// CREATE BANNED USERS LIST
+
+const bannedUsersList =
+  document.createElement("div");
+
+bannedUsersList.id = "bannedUsersList";
+
+bannedUsersList.classList.add("hidden");
+
+document.getElementById("moderatorDashboard")
+  .appendChild(bannedUsersList);
+
+// CONNECT NEW TAB
+
+const modPageBeforeBans = switchModPage;
+
+switchModPage = function(page) {
+
+  modPageBeforeBans(page);
+
+  bannedUsersPageOpen = page === "bans";
+
+  bannedUsersTab.classList.toggle(
+    "selected",
+    bannedUsersPageOpen
+  );
+
+  bannedUsersList.classList.toggle(
+    "hidden",
+    !bannedUsersPageOpen
+  );
+
+  if (bannedUsersPageOpen) {
+
+    loadBannedUsers();
+
+  }
+
+};
+
+// ADD BAN BUTTONS TO REPORTS
+
+const reportsBeforeBans = renderModeratorReports;
+
+renderModeratorReports = function(reports) {
+
+  reportsBeforeBans(reports);
+
+  const cards = document.querySelectorAll(
+    "#modReportsList .mod-report"
+  );
+
+  cards.forEach((card,index) => {
+
+    const report = reports[index];
+
+    if (!report) return;
+
+    const controls = document.createElement("div");
+
+    controls.className = "ban-controls";
+
+    const duration = document.createElement("select");
+
+    const options = [
+      [1,"1 day"],
+      [3,"3 days"],
+      [7,"7 days"],
+      [30,"30 days"]
+    ];
+
+    options.forEach(item => {
+
+      const option = document.createElement("option");
+
+      option.value = item[0];
+
+      option.textContent = item[1];
+
+      duration.appendChild(option);
+
+    });
+
+    const banButton = document.createElement("button");
+
+    banButton.className = "ban-button";
+
+    banButton.textContent = "🔨 Ban";
+
+    const permanentButton =
+      document.createElement("button");
+
+    permanentButton.className =
+      "permanent-ban-button";
+
+    permanentButton.textContent = "🚫 Permanent Ban";
+
+    // ISSUE CHAT BAN
+
+    async function issueBan(days) {
+
+      if (!currentUser || !staffAccess) return;
+
+      const username = report.username;
+
+      const confirmation = days === 0
+
+        ? "Permanently ban @" + username +
+          " from public chat?"
+
+        : "Ban @" + username +
+          " from public chat for " +
+          days + " day(s)?";
+
+      if (!confirm(confirmation)) return;
+
+      // EXTRA CONFIRMATION FOR PERMANENT BANS
+
+      if (days === 0) {
+
+        const approval = prompt(
+          "Permanent bans require staff approval. " +
+          "Type BAN to confirm."
+        );
+
+        if (approval !== "BAN") {
+
+          alert("Permanent ban cancelled.");
+
+          return;
+
+        }
+
+      }
+
+      const buttons = card.querySelectorAll(
+        "button, select"
+      );
+
+      buttons.forEach(element => {
+
+        element.disabled = true;
+
+      });
+
+      try {
+
+        const { error } = await supabaseClient
+          .rpc("issue_chat_ban", {
+
+            target_report:report.report_id,
+
+            duration_days:days
+
+          });
+
+        if (error) throw error;
+
+        alert(
+
+          days === 0
+
+            ? "Permanent chat ban issued."
+
+            : "Temporary chat ban issued."
+
+        );
+
+        await refreshModeratorDashboard();
+
+      } catch (error) {
+
+        alert("Ban failed: " + error.message);
+
+      } finally {
+
+        buttons.forEach(element => {
+
+          element.disabled = false;
+
+        });
+
+      }
+
+    }
+
+    banButton.onclick = () => {
+
+      issueBan(Number(duration.value));
+
+    };
+
+    permanentButton.onclick = () => {
+
+      issueBan(0);
+
+    };
+
+    controls.append(
+      duration,
+      banButton,
+      permanentButton
+    );
+
+    card.appendChild(controls);
+
+  });
+
+};
+
+// LOAD BANNED USERS
+
+async function loadBannedUsers() {
+
+  if (!currentUser || !staffAccess) return;
+
+  const userId = currentUser.id;
+
+  const version = ++banListVersion;
+
+  bannedUsersList.textContent =
+    "Loading banned users...";
+
+  try {
+
+    const { data:roleData,error:roleError } =
+      await supabaseClient
+        .from("blaxk_roles")
+        .select("role")
+        .eq("user_id",userId)
+        .maybeSingle();
+
+    if (roleError) throw roleError;
+
+    if (
+      !["owner","admin","moderator"]
+        .includes(roleData?.role)
+    ) {
+
+      bannedUsersList.textContent = "Access denied.";
+
+      return;
+
+    }
+
+    const { data,error } = await supabaseClient
+      .from("chat_bans")
+      .select(`
+        id,
+        user_id,
+        reason,
+        permanent,
+        expires_at,
+        created_at,
+        revoked_at
+      `)
+      .is("revoked_at",null)
+      .or(
+        "permanent.eq.true,expires_at.gt." +
+        new Date().toISOString()
+      )
+      .order("created_at",{ascending:false})
+      .limit(100);
+
+    if (error) throw error;
+
+    if (
+      version !== banListVersion ||
+      currentUser?.id !== userId ||
+      !staffAccess
+    ) return;
+
+    const bans = data || [];
+
+    if (!bans.length) {
+
+      bannedUsersList.textContent =
+        "✅ No active chat bans.";
+
+      return;
+
+    }
+
+    const ids = [
+      ...new Set(bans.map(ban => ban.user_id))
+    ];
+
+    const { data:profiles,error:profileError } =
+      await supabaseClient
+        .from("profiles")
+        .select("id,username")
+        .in("id",ids);
+
+    if (profileError) throw profileError;
+
+    if (
+      version !== banListVersion ||
+      currentUser?.id !== userId ||
+      !staffAccess
+    ) return;
+
+    bannedUsersList.replaceChildren();
+
+    bans.forEach(ban => {
+
+      const profile = (profiles || []).find(
+        item => item.id === ban.user_id
+      );
+
+      const card = document.createElement("div");
+
+      card.className = "banned-user-card";
+
+      const name = document.createElement("h3");
+
+      name.textContent =
+        "@" + (profile?.username || "Unknown user");
+
+      const label = document.createElement("span");
+
+      label.className = "ban-label";
+
+      label.textContent = ban.permanent
+        ? "PERMANENT BAN"
+        : "TEMPORARY BAN";
+
+      const reason = document.createElement("p");
+
+      reason.textContent =
+        "Reason: " + ban.reason;
+
+      const issued = document.createElement("p");
+
+      issued.className = "muted";
+
+      issued.textContent =
+        "Issued: " +
+        new Date(ban.created_at).toLocaleString();
+
+      const expires = document.createElement("p");
+
+      expires.textContent = ban.permanent
+        ? "Expires: Never"
+        : "Expires: " +
+          new Date(ban.expires_at).toLocaleString();
+
+      card.append(
+        name,
+        label,
+        reason,
+        issued,
+        expires
+      );
+
+      // OWNER AND ADMIN UNBAN BUTTON
+
+      if (
+        ["owner","admin"].includes(roleData.role) &&
+        ban.user_id !== userId
+      ) {
+
+        const unban = document.createElement("button");
+
+        unban.className = "unban-button";
+
+        unban.textContent = "🔓 Unban User";
+
+        unban.onclick = async () => {
+
+          if (!confirm(
+            "Remove this user's chat ban?"
+          )) return;
+
+          unban.disabled = true;
+
+          try {
+
+            const { error } = await supabaseClient
+              .rpc("revoke_chat_ban", {
+
+                target_ban:ban.id
+
+              });
+
+            if (error) throw error;
+
+            alert("User unbanned successfully.");
+
+            await loadBannedUsers();
+
+            await refreshModeratorDashboard();
+
+          } catch (error) {
+
+            alert("Unban failed: " + error.message);
+
+          } finally {
+
+            unban.disabled = false;
+
+          }
+
+        };
+
+        card.appendChild(unban);
+
+      }
+
+      bannedUsersList.appendChild(card);
+
+    });
+
+  } catch (error) {
+
+    if (version === banListVersion) {
+
+      bannedUsersList.textContent =
+        "Error: " + error.message;
+
+    }
+
+  }
+
+}
+
+// CHECK CURRENT USER BAN
+
+async function checkBlaxkBan() {
+
+  if (!currentUser || !supabaseClient) return;
+
+  const userId = currentUser.id;
+
+  const version = ++banRequestVersion;
+
+  try {
+
+    const { data,error } = await supabaseClient
+      .from("chat_bans")
+      .select(`
+        id,
+        reason,
+        permanent,
+        expires_at,
+        created_at,
+        revoked_at
+      `)
+      .eq("user_id",userId)
+      .is("revoked_at",null)
+      .or(
+        "permanent.eq.true,expires_at.gt." +
+        new Date().toISOString()
+      )
+      .order("created_at",{ascending:false})
+      .limit(1);
+
+    if (error) throw error;
+
+    if (
+      version !== banRequestVersion ||
+      currentUser?.id !== userId
+    ) return;
+
+    banAccountId = userId;
+
+    activeBlaxkBan = data?.[0] || null;
+
+    updateBanDisplay();
+
+  } catch (error) {
+
+    console.error(
+      "Ban check failed:",
+      error.message
+    );
+
+  }
+
+}
+
+// CHECK IF BAN IS ACTIVE
+
+function hasActiveChatBan() {
+
+  if (
+    !activeBlaxkBan ||
+    !currentUser ||
+    currentUser.id !== banAccountId
+  ) return false;
+
+  return activeBlaxkBan.permanent ||
+    new Date(activeBlaxkBan.expires_at).getTime()
+      > Date.now();
+
+}
+
+// BAN COUNTDOWN
+
+function updateBanDisplay() {
+
+  const input =
+    document.getElementById("chatInput");
+
+  const countdown =
+    document.getElementById("banCountdown");
+
+  if (!hasActiveChatBan()) {
+
+    banNotification.classList.add("hidden");
+
+    activeBlaxkBan = null;
+
+    if (typeof updateTimeoutCountdown === "function") {
+
+      updateTimeoutCountdown();
+
+    }
+
+    return;
+
+  }
+
+  banNotification.classList.remove("hidden");
+
+  input.disabled = true;
+
+  input.placeholder = "You are banned from chat.";
+
+  document.getElementById("banReason")
+    .textContent =
+      "Reason: " + activeBlaxkBan.reason;
+
+  document.getElementById("banIssued")
+    .textContent =
+      "Issued: " +
+      new Date(activeBlaxkBan.created_at)
+        .toLocaleString();
+
+  if (activeBlaxkBan.permanent) {
+
+    document.getElementById("banTitle")
+      .textContent = "🚫 Permanent Chat Ban";
+
+    countdown.textContent = "Permanent";
+
+    return;
+
+  }
+
+  document.getElementById("banTitle")
+    .textContent = "🔨 Temporary Chat Ban";
+
+  const remaining =
+    new Date(activeBlaxkBan.expires_at).getTime()
+      - Date.now();
+
+  const seconds = Math.max(
+    0,
+    Math.ceil(remaining / 1000)
+  );
+
+  const days = Math.floor(seconds / 86400);
+
+  const hours =
+    Math.floor((seconds % 86400) / 3600);
+
+  const minutes =
+    Math.floor((seconds % 3600) / 60);
+
+  const leftover = seconds % 60;
+
+  countdown.textContent =
+    days + "d " +
+    hours + "h " +
+    minutes + "m " +
+    leftover + "s";
+
+}
+
+// PREVENT BANNED USERS FROM SENDING
+
+const sendBeforeBanSystem = sendChatMessage;
+
+sendChatMessage = async function() {
+
+  if (hasActiveChatBan()) {
+
+    document.getElementById("chatStatus")
+      .textContent =
+        "You are currently banned from public chat.";
+
+    return;
+
+  }
+
+  await sendBeforeBanSystem();
+
+};
+
+// CLEAR PRIVATE BAN DATA
+
+function clearBlaxkBanData() {
+
+  banRequestVersion++;
+
+  banListVersion++;
+
+  activeBlaxkBan = null;
+
+  banAccountId = null;
+
+  bannedUsersPageOpen = false;
+
+  bannedUsersList.replaceChildren();
+
+  bannedUsersList.classList.add("hidden");
+
+  bannedUsersTab.classList.remove("selected");
+
+  banNotification.classList.add("hidden");
+
+  document.getElementById("banReason")
+    .textContent = "";
+
+  document.getElementById("banIssued")
+    .textContent = "";
+
+  document.getElementById("banCountdown")
+    .textContent = "";
+
+}
+
+// REMOVE BAN LIST WHEN STAFF ACCESS IS LOST
+
+const moderatorClearBeforeBans =
+  closeModeratorAccess;
+
+closeModeratorAccess = function() {
+
+  banListVersion++;
+
+  bannedUsersPageOpen = false;
+
+  bannedUsersList.replaceChildren();
+
+  bannedUsersList.classList.add("hidden");
+
+  bannedUsersTab.classList.remove("selected");
+
+  moderatorClearBeforeBans();
+
+};
+
+// AUTOMATIC COUNTDOWN
+
+setInterval(() => {
+
+  if (activeBlaxkBan) {
+
+    updateBanDisplay();
+
+  }
+
+},1000);
+
+// AUTOMATIC BAN CHECK
+
+setInterval(() => {
+
+  if (currentUser && !document.hidden) {
+
+    checkBlaxkBan();
+
+  }
+
+},15000);
+
+// REFRESH BAN LIST
+
+setInterval(() => {
+
+  if (
+    bannedUsersPageOpen &&
+    moderatorPageOpen &&
+    staffAccess &&
+    !document.hidden
+  ) {
+
+    loadBannedUsers();
+
+  }
+
+},30000);
+
+// ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      if (
+        !session ||
+        session.user.id !== banAccountId
+      ) {
+
+        clearBlaxkBanData();
+
+      }
+
+      if (session) {
+
+        setTimeout(checkBlaxkBan,400);
+
+      }
+
+    }
+  );
+
+}
+
+// REFRESH WHEN RETURNING TO WEBSITE
+
+document.addEventListener("visibilitychange",() => {
+
+  if (!document.hidden && currentUser) {
+
+    checkBlaxkBan();
+
+  }
+
+});
+
+// STARTUP
+
+setTimeout(checkBlaxkBan,1200);
+
+</script>
 </body>
 </html>
