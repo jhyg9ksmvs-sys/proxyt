@@ -712,6 +712,7 @@ otherRestrictions.style.cssText="max-width:1080px;margin:auto;overflow-wrap:anyw
 $("gameAccessNotice").after(otherRestrictions);
 let activeCommunicationStop=false;
 function showOtherRestrictions(rows){
+  window.dispatchEvent(new CustomEvent("blaxk-write-state",{detail:rows.some(r=>["dm","communication","account"].includes(r.ban_type))}));
   otherRestrictions.replaceChildren();
   activeCommunicationStop=rows.some(row=>["communication","account"].includes(row.ban_type));
   for(const r of rows){
@@ -7123,7 +7124,7 @@ restrictDialog.innerHTML = `
 <option value="gaming">Gaming</option>
 <option value="communication">Communication</option>
 <option value="account">Account suspension</option>
-<option disabled>DM · Coming later</option>
+<option disabled>DM · Use DM reports</option>
 <option disabled>Group chat · Coming later</option>
 </select></label>
 <p id="restrictHint"></p>
@@ -8347,7 +8348,10 @@ setTimeout(() => {
       if(state==="none")add("Add friend","send",true);
       if(state==="received"){add("Accept","accept",true);add("Decline","decline");}
       if(state==="sent")add("Cancel request","cancel");
-      if(state==="friends")add("Remove","remove");
+      if(state==="friends"){
+        actions.append(button("Message",()=>window.blaxkOpenDM(row),true));
+        add("Remove","remove");
+      }
       card.append(createAvatar(row,row.user_id,38),profile,actions);
       rows.append(card);
     }
@@ -8441,5 +8445,419 @@ setTimeout(() => {
 })();
 </script>
 
+<!-- BLAXK private messages -->
+<style>
+.bxd{width:min(660px,96vw);max-height:90dvh;padding:0;overflow:auto;background:var(--panel);color:var(--text);border-radius:18px}
+.bxd[open]{display:flex;flex-direction:column}
+.bxd [hidden],.bx-badge[hidden]{display:none!important}
+.bxd *{min-width:0}
+.bxd .bx-head,.bxd .bx-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.bxd .bx-head{padding:14px 16px;border-bottom:1px solid var(--border);flex:none}
+.bxd h2{font-size:19px;flex:1;margin:0;overflow-wrap:anywhere}
+.bxd button{font-size:14px;padding:9px 12px}
+.bxd button:disabled{opacity:.6;cursor:wait}
+.bxd .bx-scroll{overflow-y:auto;padding:12px 16px;overscroll-behavior:contain}
+.bxd .bx-sub{color:var(--muted);font-size:13px;line-height:1.5}
+.bxd .bx-status{padding:8px 16px;font-size:14px;overflow-wrap:anywhere;flex:none}
+.bxd .bx-status:empty{display:none}
+.bxd textarea,.bxd select,.bxd input{background:var(--card);color:var(--text);border:1px solid var(--border);padding:10px;border-radius:10px;font:inherit;margin:0}
+.bxd textarea{flex:1;resize:vertical;max-height:130px;min-height:46px}
+.bxd .bx-compose{border-top:1px solid var(--border);padding:12px 16px;flex:none}
+.bxd .bx-person{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);color:var(--text);text-align:left;padding:13px;margin:7px 0;overflow-wrap:anywhere}
+.bxd .bx-person strong{flex:1}
+.bx-badge{background:#fff;color:#4c1d95;display:inline-block;font-weight:bold;border-radius:20px;min-width:22px;padding:3px 6px;text-align:center;margin-left:6px}
+#bxThread[open]{height:min(740px,90dvh)}
+#bxFeed{flex:1;overflow-anchor:none;scrollbar-gutter:stable}
+.bxd .bx-bubble{width:fit-content;max-width:86%;border-radius:14px 14px 14px 3px;padding:11px 14px;margin:10px 0;background:var(--card);border:1px solid var(--border)}
+.bxd .bx-own{margin-left:auto;background:#6234b5;color:#fff;border-color:#8651db;border-radius:14px 14px 3px 14px}
+.bxd .bx-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;unicode-bidi:plaintext}
+.bxd .bx-meta{display:flex;align-items:center;flex-wrap:wrap;gap:9px;font-size:12px;margin-top:6px;opacity:.88}
+.bxd .bx-meta button{font-size:12px;padding:4px 8px}
+.bxd .bx-case{border:1px solid var(--border);border-radius:14px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.bxd .bx-case .bx-text{padding:12px;background:var(--card);border-radius:10px;margin:12px 0}
+.bxd .bx-case select{width:auto;max-width:100%}
+#bxDMFlag{width:min(410px,92vw);padding:20px}
+#bxDMFlag select{margin:12px 0}
+</style>
+<dialog class="bxd" id="bxInbox" aria-labelledby="bxInboxTitle">
+  <div class="bx-head"><h2 id="bxInboxTitle">Messages</h2><button id="bxInboxRefresh">Refresh</button><button data-exit>Close</button></div>
+  <div class="bx-status bx-sub">Friends only · Messages stay saved. Keep personal information private.</div>
+  <div class="bx-status" id="bxInboxMsg" role="status"></div>
+  <div class="bx-scroll" id="bxContacts"></div>
+</dialog>
+<dialog class="bxd" id="bxThread" aria-labelledby="bxDMTitle">
+  <div class="bx-head"><h2 id="bxDMTitle">Conversation</h2><button id="bxDMBlock" class="danger">Block</button><button data-exit>Close</button></div>
+  <div id="bxFeed" class="bx-scroll" tabindex="0" aria-label="Conversation">
+    <button hidden id="bxEarlier">Load older messages</button>
+    <div id="bxBubbles"></div>
+  </div>
+  <button hidden id="bxJump" class="primary">New messages ↓</button>
+  <div class="bx-status" id="bxDMNote" role="status"></div>
+  <form id="bxDMCompose" class="bx-compose">
+    <div class="bx-line"><textarea aria-label="Message" placeholder="Write a message…" id="bxDraft" rows="2" maxlength="2000" required></textarea><button class="primary" id="bxSend">Send</button></div>
+    <div class="bx-sub">Enter sends · Shift + Enter adds a line · Visible messages are marked seen</div>
+  </form>
+</dialog>
+<dialog class="bxd" id="bxDMFlag" aria-labelledby="bxFlagTitle">
+  <h2 id="bxFlagTitle">Report message</h2>
+  <p>Staff can review this message and the sender’s username. Other messages in this conversation stay private from this report.</p>
+  <select id="bxFlagReason" aria-label="Report reason">
+    <option value="">Choose a reason</option><option value="harassment">Harassment</option>
+    <option value="bullying">Bullying</option><option value="spam">Spam</option>
+    <option value="threats">Threats</option><option value="inappropriate">Inappropriate content</option>
+    <option value="privacy">Privacy</option><option value="scam">Scam</option><option value="other">Other</option>
+  </select>
+  <div id="bxFlagNote" class="bx-status" role="status"></div>
+  <div class="bx-line"><button data-exit>Cancel</button><button id="bxFlagSend" class="danger">Send report</button></div>
+</dialog>
+<dialog class="bxd" id="bxDMReview" aria-labelledby="bxReviewTitle">
+  <div class="bx-head"><h2 id="bxReviewTitle">DM reports</h2><button id="bxCaseRefresh">Refresh</button><button data-exit>Close</button></div>
+  <div class="bx-status" id="bxCaseNote" role="status"></div>
+  <div class="bx-scroll" id="bxCases"></div>
+</dialog>
+<script>
+(()=>{
+  const id=s=>document.getElementById(s);
+  const inbox=id("bxInbox"),thread=id("bxThread"),flag=id("bxDMFlag"),review=id("bxDMReview");
+  const feed=id("bxFeed"),bubbles=id("bxBubbles"),earlier=id("bxEarlier"),jump=id("bxJump");
+  const note=id("bxDMNote"),draft=id("bxDraft"),send=id("bxSend"),contacts=id("bxContacts");
+  const create=(tag,text="",cls="")=>{
+    const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;
+  };
+  function button(label,fn,cls=""){
+    const b=create("button",label,cls);b.type="button";b.onclick=fn;return b;
+  }
+  const opener=button("Messages",openInbox,"primary");
+  const badge=create("span","","bx-badge");badge.hidden=true;opener.append(badge);
+  id("bxOpenFriends").after(opener);
+  const staffButton=button("DM reports",openCases);
+  document.querySelector("#moderatorDashboard .mod-tabs").append(staffButton);
+  for(const d of [inbox,thread,flag,review]){
+    d.querySelector("[data-exit]").onclick=()=>d.close();
+  }
+  let owner=null,epoch=0,conversation=null,reportId=null,counts=new Map(),friends=[];
+  let inboxVersion=0,countVersion=0,caseVersion=0,contactKey=null;
+  const reported=new Set();
+  const signed=()=>currentUser?.id && supabaseClient && launchScope!=="account" &&
+    !document.body.classList.contains("site-banned") ? currentUser.id : null;
+  const ok=()=>owner && signed()===owner;
+  const valid=c=>ok() && c && c===conversation && thread.open;
+  const when=value=>new Date(value).toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"});
+  async function rpc(name,args={}){
+    const {data,error}=await supabaseClient.rpc(name,args);
+    if(error)throw error;return data;
+  }
+  function clearThread(){
+    if(flag.open)flag.close();
+    reportId=null;conversation=null;draft.value="";note.textContent="";
+    id("bxDMTitle").textContent="Conversation";
+    bubbles.replaceChildren();earlier.hidden=jump.hidden=true;
+    send.disabled=draft.disabled=false;
+  }
+  function reset(){
+    epoch++;inboxVersion++;caseVersion++;countVersion++;
+    for(const d of [flag,thread,inbox,review])if(d.open)d.close();
+    clearThread();counts.clear();friends=[];reported.clear();contactKey=null;
+    contacts.replaceChildren();id("bxCases").replaceChildren();
+    badge.textContent="";badge.hidden=true;opener.setAttribute("aria-label","Messages");
+    id("bxInboxMsg").textContent=id("bxCaseNote").textContent="";
+  }
+  function sync(){
+    const next=signed();
+    if(owner!==next){reset();owner=next;if(owner)void loadCounts();}
+    opener.hidden=!owner;opener.disabled=!owner;
+    if(review.open && (!staffAccess || !owner))review.close();
+  }
+  function renderContacts(){
+    if(!ok()||!inbox.open)return;
+    const list=[...friends].sort((a,b)=>(counts.get(b.user_id)||0)-(counts.get(a.user_id)||0)||a.username.localeCompare(b.username));
+    const key=JSON.stringify(list.map(f=>[f.user_id,f.username,f.avatar_url,counts.get(f.user_id)]));
+    if(key===contactKey)return;
+    contactKey=key;contacts.replaceChildren();
+    if(!list.length)contacts.textContent="Add a friend in Friends to start a conversation.";
+    for(const f of list){
+      const b=button("",()=>openThread(f),"bx-person");
+      const n=counts.get(f.user_id)||0;
+      b.append(createAvatar(f,f.user_id,38),create("strong","@"+f.username),
+        create("span",n?n+" unread":"Message",n?"bx-badge":"bx-sub"));
+      contacts.append(b);
+    }
+  }
+  async function loadCounts(){
+    if(!ok())return;
+    const v=++countVersion;
+    try{
+      const rows=await rpc("get_blaxk_unread_dms");
+      if(v!==countVersion||!ok())return;
+      counts=new Map(rows.map(r=>[r.sender_id,Number(r.unread_count)]));
+      const total=[...counts.values()].reduce((a,b)=>a+b,0);
+      badge.hidden=!total;badge.textContent=total>99?"99+":String(total);
+      opener.setAttribute("aria-label",total?"Messages, "+total+" unread":"Messages");
+      if(inbox.open&&contactKey!==null)renderContacts();
+    }catch(e){if(v===countVersion&&ok()&&inbox.open)id("bxInboxMsg").textContent="Unread counts unavailable.";}
+  }
+  async function loadFriends(){
+    if(!inbox.open||!ok())return;
+    const v=++inboxVersion;
+    try{
+      const all=[];
+      for(let start=0;;start+=100){
+        const {data,error}=await supabaseClient.rpc("get_blaxk_friends")
+          .order("requested_at",{ascending:false}).order("friendship_id",{ascending:false}).range(start,start+99);
+        if(v!==inboxVersion||!ok()||!inbox.open)return;
+        if(error)throw error;
+        all.push(...data.filter(x=>x.friendship_status==="friends"));
+        if(data.length<100)break;
+      }
+      friends=all;id("bxInboxMsg").textContent="";renderContacts();
+    }catch(e){if(v===inboxVersion&&ok()){contacts.replaceChildren();friends=[];contactKey=null;id("bxInboxMsg").textContent=e.message;}}
+  }
+  function openInbox(){
+    sync();if(!ok())return;
+    contacts.replaceChildren();contactKey=null;id("bxInboxMsg").textContent="Loading friends…";
+    inbox.showModal();void loadFriends();void loadCounts();
+  }
+  id("bxInboxRefresh").onclick=()=>{void loadFriends();void loadCounts();};
+  inbox.onclose=()=>{if(!inbox.open){inboxVersion++;contacts.replaceChildren();contactKey=null;}};
+  let readOnly=false;
+  function composer(c){
+    if(!valid(c))return;
+    send.disabled=draft.disabled=!c.ready||c.sending||readOnly;
+    draft.placeholder=readOnly?"Messaging restricted. You can still read and report messages.":"Write a message…";
+  }
+  window.addEventListener("blaxk-write-state",e=>{
+    readOnly=e.detail===true;
+    composer(conversation);
+  });
+  function openThread(f){
+    sync();if(!ok()||thread.open||!f||f.friendship_status!=="friends")return;
+    clearThread();
+    const c={peer:f.user_id,name:f.username,items:new Map(),loading:false,older:false,reading:false,ready:false,sending:false};
+    conversation=c;
+    id("bxDMTitle").textContent="@"+f.username;
+    id("bxDMBlock").disabled=false;
+    draft.disabled=send.disabled=true;
+    earlier.disabled=false;
+    note.textContent="Loading conversation…";thread.showModal();void fetchPage(c);
+  }
+  window.blaxkOpenDM=openThread;
+  thread.onclose=()=>{
+    if(thread.open)return;
+    clearThread();if(ok()){void loadCounts();if(inbox.open)void loadFriends();}
+  };
+  id("bxDMBlock").onclick=async()=>{
+    const c=conversation;if(!valid(c))return;
+    if(!confirm("Block @"+c.name+"? This removes the friendship and stops DMs. Report any concerning messages first."))return;
+    const b=id("bxDMBlock");b.disabled=true;
+    try{
+      const {error}=await supabaseClient.from("blocked_users").insert({blocker_id:owner,blocked_id:c.peer});
+      if(error&&error.code!=="23505")throw error;
+      if(!valid(c))return;
+      thread.close();if(id("bxFriends").open)id("bxFriends").close();
+      if(inbox.open)void loadFriends();
+      void loadChatMessages();
+    }catch(e){if(valid(c))note.textContent=e.message;}
+    finally{if(conversation===c)b.disabled=false;}
+  };
+  function bottom(){feed.scrollTop=feed.scrollHeight;jump.hidden=true;queueRead();}
+  jump.onclick=bottom;
+  function draw(c,mode){
+    const distance=feed.scrollHeight-feed.clientHeight-feed.scrollTop;
+    const height=feed.scrollHeight,y=feed.scrollTop;
+    const oldLast=bubbles.lastElementChild?.dataset.mid;
+    const list=[...c.items.values()].sort((a,b)=>a.message_id-b.message_id);
+    const frag=document.createDocumentFragment();
+    for(const m of list){
+      const mine=m.sender_id===owner;
+      const item=create("div","","bx-bubble"+(mine?" bx-own":""));
+      item.dataset.mid=String(m.message_id);
+      item.append(create("div",m.message,"bx-text"));
+      const info=create("div",when(m.created_at),"bx-meta");
+      if(mine)info.append(create("span",m.read_at?"Seen":"Sent"));
+      else if(reported.has(m.message_id))info.append(create("span","Reported"));
+      else info.append(button("Report",()=>openFlag(c,m.message_id)));
+      item.append(info);frag.append(item);
+    }
+    if(!list.length)frag.append(create("p","No messages yet. Say hello!","bx-sub"));
+    bubbles.replaceChildren(frag);earlier.hidden=!c.older;
+    if(mode==="older")feed.scrollTop=y+feed.scrollHeight-height;
+    else if(mode==="first"||mode==="sent"||distance<45)bottom();
+    else if(oldLast!==bubbles.lastElementChild?.dataset.mid)jump.hidden=false;
+    queueRead();
+  }
+  async function fetchPage(c,mode="poll"){
+    if(!valid(c))return;
+    if(c.loading){if(mode==="sent")c.reload=true;return;}
+    if(mode==="older"&&!c.older)return;
+    c.loading=true;earlier.disabled=true;
+    const initial=!c.ready;
+    const ids=[...c.items.keys()].sort((a,b)=>a-b);
+    let before=mode==="older"?ids[0]:null;
+    try{
+      const batch=[];
+      do{
+        const page=await rpc("get_blaxk_dms",{target_user:c.peer,before_id:before});
+        if(!valid(c))return;
+        batch.push(...page);
+        if(initial||mode==="older"){c.older=page.length===50;break;}
+        if(page.length<50||!ids.length||page.some(m=>c.items.has(m.message_id)))break;
+        const next=page[page.length-1].message_id;
+        if(before===next)break;
+        before=next;
+      }while(true);
+      let changed=initial;
+      for(const m of batch){
+        if(!c.items.has(m.message_id)||c.items.get(m.message_id).read_at!==m.read_at)changed=true;
+        c.items.set(m.message_id,m);
+      }
+      c.ready=true;composer(c);
+      if(initial||note.dataset.retry==="yes"){note.textContent="";note.dataset.retry="";}
+      if(changed||mode==="older"||mode==="sent")draw(c,initial?"first":mode);
+      else queueRead();
+    }catch(e){
+      if(valid(c)){
+        c.ready=false;c.items.clear();bubbles.replaceChildren();earlier.hidden=jump.hidden=true;
+        draft.disabled=send.disabled=true;note.dataset.retry="yes";note.textContent=e.message||"Could not open this conversation.";
+        if(flag.open)flag.close();
+      }
+    }finally{
+      c.loading=false;
+      if(valid(c)){earlier.disabled=false;if(c.reload){c.reload=false;void fetchPage(c,"sent");}}
+    }
+  }
+  earlier.onclick=()=>fetchPage(conversation,"older");
+  let readTimer;
+  function queueRead(){
+    clearTimeout(readTimer);const c=conversation;
+    readTimer=setTimeout(()=>markVisible(c),450);
+  }
+  async function markVisible(c){
+    if(!valid(c)||!c.ready||c.reading||document.hidden||!document.hasFocus()||flag.open)return;
+    const rect=feed.getBoundingClientRect();
+    const seen=[];
+    for(const node of bubbles.children){
+      const m=c.items.get(Number(node.dataset.mid));
+      if(!m||m.receiver_id!==owner||m.read_at)continue;
+      const box=node.getBoundingClientRect();
+      const visible=Math.min(box.bottom,rect.bottom)-Math.max(box.top,rect.top);
+      if(visible>0 && visible>=Math.min(box.height,rect.height)*0.65)seen.push(m.message_id);
+      if(seen.length===50)break;
+    }
+    if(!seen.length)return;
+    c.reading=true;
+    try{
+      await rpc("mark_blaxk_dms_read",{target_user:c.peer,message_ids:seen});
+      if(!valid(c))return;
+      for(const n of seen)if(c.items.has(n))c.items.get(n).read_at=new Date().toISOString();
+      void loadCounts();
+    }catch(e){if(valid(c))note.textContent="Couldn't update read receipts.";}
+    finally{c.reading=false;}
+  }
+  feed.addEventListener("scroll",()=>{if(feed.scrollHeight-feed.scrollTop-feed.clientHeight<45)jump.hidden=true;queueRead();});
+  window.addEventListener("focus",queueRead);
+  draft.onkeydown=e=>{
+    if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!send.disabled)id("bxDMCompose").requestSubmit();}
+  };
+  id("bxDMCompose").onsubmit=async e=>{
+    e.preventDefault();const c=conversation;
+    if(!valid(c)||!c.ready||c.sending||readOnly)return;
+    const body=draft.value.trim();
+    if(!body||body.length>2000){note.textContent="Enter 1 to 2,000 characters.";return;}
+    c.sending=true;send.disabled=draft.disabled=true;note.textContent="Sending…";
+    try{
+      await rpc("send_blaxk_dm",{target_user:c.peer,message_text:body});
+      if(!valid(c))return;
+      draft.value="";note.textContent="";
+      await fetchPage(c,"sent");
+    }catch(e){if(valid(c))note.textContent=e.message||"Check the conversation before resending.";}
+    finally{c.sending=false;if(valid(c)&&c.ready){composer(c);if(!draft.disabled)draft.focus();}}
+  };
+  function openFlag(c,n){
+    if(!valid(c)||c.items.get(n)?.receiver_id!==owner)return;
+    reportId=n;id("bxFlagReason").value="";id("bxFlagNote").textContent="";
+    id("bxFlagSend").disabled=false;flag.showModal();
+  }
+  flag.onclose=()=>{if(!flag.open){reportId=null;queueRead();}};
+  id("bxFlagSend").onclick=async()=>{
+    const c=conversation,n=reportId,reason=id("bxFlagReason").value;
+    if(!valid(c)||!flag.open||!n)return;
+    if(!reason){id("bxFlagNote").textContent="Choose a reason.";return;}
+    id("bxFlagSend").disabled=true;
+    try{
+      await rpc("report_blaxk_dm",{target_message:n,report_reason:reason});
+      if(!valid(c))return;
+      reported.add(n);if(reportId===n)flag.close();note.textContent="Report sent for staff review.";draw(c,"poll");
+    }catch(e){if(valid(c)&&reportId===n){id("bxFlagNote").textContent=e.message;id("bxFlagSend").disabled=false;}}
+  };
+  function openCases(){
+    sync();if(!ok()||!staffAccess)return;
+    review.showModal();void loadCases();
+  }
+  id("bxCaseRefresh").onclick=()=>loadCases();
+  review.onclose=()=>{if(!review.open){caseVersion++;id("bxCases").replaceChildren();id("bxCaseNote").textContent="";}};
+  async function loadCases(){
+    if(!ok()||!staffAccess||!review.open)return;
+    const v=++caseVersion;
+    const validCase=()=>v===caseVersion&&ok()&&staffAccess&&review.open;
+    const panel=id("bxCases"),status=id("bxCaseNote");
+    panel.replaceChildren();status.textContent="Loading reports…";
+    try{
+      const data=await rpc("get_staff_dm_reports");
+      if(!validCase())return;
+      status.textContent=data.length?"Only reported messages appear here.":"No pending DM reports available to you.";
+      for(const r of data){
+        const card=create("section","","bx-case");
+        card.append(create("strong","@"+r.username+" · "+r.reason),
+          create("div","Report #"+r.report_id+" · "+when(r.reported_at),"bx-sub"),create("div",r.message,"bx-text"));
+        const controls=create("div","","bx-line"),select=create("select");
+        select.setAttribute("aria-label","DM ban duration");
+        for(const [mins,label] of [[5,"5 minutes"],[15,"15 minutes"],[60,"1 hour"],[360,"6 hours"],[720,"12 hours"],[1440,"1 day"],[4320,"3 days"],[10080,"7 days"],[20160,"14 days"],[43200,"30 days"],["custom","Custom minutes"],[0,"Permanent"]]){
+          const opt=create("option",label);opt.value=mins;select.append(opt);
+        }
+        const msg=create("p","","bx-sub");
+        async function act(action){
+          if(!validCase())return;
+          let duration=null;
+          if(action==="dm_ban"){
+            if(select.value==="custom"){
+              const raw=prompt("Duration in minutes (1 to 525600)");
+              if(raw===null)return;
+              duration=Number(raw);
+              if(!Number.isInteger(duration)||duration<1||duration>525600){msg.textContent="Invalid duration.";return;}
+            }else duration=Number(select.value);
+            if(duration===0&&prompt("Type BAN to permanently disable DMs for @"+r.username)!=="BAN")return;
+          }
+          const label=action==="dm_ban"?"Restrict DMs for @"+r.username+(duration===0?" permanently":" for "+duration+" minutes"):
+            action==="dismiss"?"Dismiss report #"+r.report_id:"Resolve report #"+r.report_id+" without a DM ban";
+          if(!confirm(label+"?"))return;
+          const inputs=controls.querySelectorAll("button,select");
+          inputs.forEach(x=>x.disabled=true);msg.textContent="Saving…";
+          try{
+            await rpc("manage_dm_report",{target_report:r.report_id,chosen_action:action,duration_minutes:duration});
+            if(validCase()){await loadCases();if(bannedUsersPageOpen)void loadBannedUsers();}
+          }catch(e){if(validCase()){msg.textContent=e.message;inputs.forEach(x=>x.disabled=false);}}
+        }
+        controls.append(button("Dismiss",()=>act("dismiss")),button("Resolve",()=>act("resolve")),select,button("DM ban",()=>act("dm_ban"),"danger"));
+        card.append(controls,msg);panel.append(card);
+      }
+    }catch(e){if(validCase())status.textContent=e.message;}
+  }
+  const beforeUser=applyUser;
+  applyUser=function(...args){const pending=beforeUser(...args);sync();return pending;};
+  const beforeAccess=setGameAccess;
+  setGameAccess=function(...args){beforeAccess(...args);sync();};
+  const beforeStaff=closeModeratorAccess;
+  closeModeratorAccess=function(...args){if(review.open)review.close();return beforeStaff(...args);};
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  function poll(){
+    sync();if(!ok()||document.hidden)return;
+    void loadCounts();if(inbox.open)void loadFriends();
+  }
+  setInterval(poll,15000);
+  setInterval(()=>{if(!document.hidden&&valid(conversation))void fetchPage(conversation);},5000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(valid(conversation))void fetchPage(conversation);}});
+  sync();
+})();
+</script>
 </body>
 </html>
