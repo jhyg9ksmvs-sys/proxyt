@@ -5498,5 +5498,735 @@ if (supabaseClient) {
 }
 
 </script>
+  <style>
+
+#moderatorDashboard {
+  background:var(--panel);
+  border:1px solid var(--accent);
+  border-radius:15px;
+  padding:22px;
+  margin-bottom:25px;
+}
+
+.mod-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:20px;
+}
+
+.mod-header h2 {
+  margin:0;
+}
+
+.mod-stats {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:12px;
+  margin-bottom:20px;
+}
+
+.mod-stat {
+  background:var(--card);
+  padding:18px;
+  border-radius:12px;
+  border:1px solid var(--border);
+}
+
+.mod-stat-number {
+  font-size:28px;
+  font-weight:900;
+  color:var(--accent);
+  margin-bottom:6px;
+}
+
+.mod-stat-label {
+  font-size:13px;
+  color:var(--muted);
+}
+
+.mod-report {
+  padding:18px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-left:4px solid #ff5050;
+  border-radius:12px;
+  margin-bottom:14px;
+  overflow-wrap:anywhere;
+}
+
+.mod-report-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+.mod-report-reason {
+  background:#491b25;
+  color:#ff8080;
+  padding:5px 10px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:bold;
+  text-transform:uppercase;
+}
+
+.mod-report-message {
+  background:var(--bg);
+  padding:14px;
+  border-radius:9px;
+  margin:12px 0;
+  white-space:pre-wrap;
+  line-height:1.5;
+}
+
+.mod-report-time {
+  font-size:12px;
+  color:var(--muted);
+}
+
+.mod-log {
+  background:var(--card);
+  padding:15px;
+  border-radius:10px;
+  margin-bottom:10px;
+  overflow-wrap:anywhere;
+}
+
+.mod-tabs {
+  display:flex;
+  gap:10px;
+  margin-bottom:20px;
+  flex-wrap:wrap;
+}
+
+.mod-tabs button.selected {
+  background:var(--accent);
+}
+
+#modReportsList,
+#modHistoryList {
+  max-height:500px;
+  overflow-y:auto;
+}
+
+#modDashboardButton {
+  position:relative;
+}
+
+#modReportBadge {
+  background:#dc2626;
+  color:white;
+  border-radius:20px;
+  padding:3px 8px;
+  font-size:11px;
+  margin-left:5px;
+}
+
+#chatSwitcher {
+  flex-wrap:wrap;
+}
+
+#chatSwitcher button {
+  min-width:130px;
+}
+
+.mod-empty {
+  text-align:center;
+  padding:35px 15px;
+  color:var(--muted);
+}
+
+</style>
+
+<script>
+
+// BLAXK MODERATOR DASHBOARD
+
+let moderatorPageOpen = false;
+let moderatorRequestVersion = 0;
+
+// CREATE MODERATOR BUTTON
+
+const modDashboardButton =
+  document.createElement("button");
+
+modDashboardButton.id = "modDashboardButton";
+
+modDashboardButton.innerHTML = `
+  🛡️ Moderation
+  <span id="modReportBadge" class="hidden">0</span>
+`;
+
+modDashboardButton.onclick = openModeratorDashboard;
+
+document.getElementById("chatSwitcher")
+  .appendChild(modDashboardButton);
+
+// CREATE DASHBOARD
+
+const moderatorDashboard =
+  document.createElement("section");
+
+moderatorDashboard.id = "moderatorDashboard";
+
+moderatorDashboard.classList.add("hidden");
+
+moderatorDashboard.innerHTML = `
+
+  <div class="mod-header">
+
+    <h2>🛡️ Moderator Dashboard</h2>
+
+    <button
+      class="primary"
+      onclick="refreshModeratorDashboard()">
+      ↻ Refresh
+    </button>
+
+  </div>
+
+  <div class="mod-stats">
+
+    <div class="mod-stat">
+
+      <div
+        id="modPendingCount"
+        class="mod-stat-number"
+        style="color:#ff6060">
+        0
+      </div>
+
+      <div class="mod-stat-label">
+        Pending reports
+      </div>
+
+    </div>
+
+    <div class="mod-stat">
+
+      <div
+        id="modActionCount"
+        class="mod-stat-number">
+        0
+      </div>
+
+      <div class="mod-stat-label">
+        Recent actions
+      </div>
+
+    </div>
+
+    <div class="mod-stat">
+
+      <div
+        id="modCurrentRole"
+        class="mod-stat-number"
+        style="font-size:19px">
+        STAFF
+      </div>
+
+      <div class="mod-stat-label">
+        Your rank
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="mod-tabs">
+
+    <button
+      id="modReportsTab"
+      class="selected"
+      onclick="switchModPage('reports')">
+      🚨 Reports
+    </button>
+
+    <button
+      id="modHistoryTab"
+      onclick="switchModPage('history')">
+      📋 Action History
+    </button>
+
+  </div>
+
+  <p id="modStatus" class="muted"></p>
+
+  <div id="modReportsList">
+    Loading reports...
+  </div>
+
+  <div id="modHistoryList" class="hidden">
+    Loading history...
+  </div>
+
+`;
+
+document.getElementById("chatSwitcher")
+  .after(moderatorDashboard);
+
+// OPEN DASHBOARD
+
+async function openModeratorDashboard() {
+
+  const allowed = await checkStaffAccess();
+
+  if (!allowed || !currentUser) return;
+
+  moderatorPageOpen = true;
+
+  activeChatRoom = "moderation";
+
+  publicChatPanel.classList.add("hidden");
+
+  staffChatPanel.classList.add("hidden");
+
+  moderatorDashboard.classList.remove("hidden");
+
+  document.getElementById("publicChatButton")
+    .classList.remove("active-channel");
+
+  document.getElementById("staffChatButton")
+    .classList.remove("active-channel");
+
+  modDashboardButton.classList.add("active-channel");
+
+  switchModPage("reports");
+
+  await refreshModeratorDashboard();
+
+}
+
+// SWITCH BETWEEN REPORTS AND HISTORY
+
+function switchModPage(page) {
+
+  document.getElementById("modReportsList")
+    .classList.toggle("hidden",page !== "reports");
+
+  document.getElementById("modHistoryList")
+    .classList.toggle("hidden",page !== "history");
+
+  document.getElementById("modReportsTab")
+    .classList.toggle("selected",page === "reports");
+
+  document.getElementById("modHistoryTab")
+    .classList.toggle("selected",page === "history");
+
+}
+
+// REPORT COUNTER
+
+function updateModBadge(count) {
+
+  const badge =
+    document.getElementById("modReportBadge");
+
+  badge.textContent = count >= 100 ? "100+" : count;
+
+  badge.classList.toggle("hidden",count === 0);
+
+  document.getElementById("modPendingCount")
+    .textContent = count >= 100 ? "100+" : count;
+
+}
+
+// LOAD MODERATION DATA
+
+async function refreshModeratorDashboard() {
+
+  if (!currentUser || !staffAccess) return;
+
+  const userId = currentUser.id;
+
+  const version = ++moderatorRequestVersion;
+
+  const status = document.getElementById("modStatus");
+
+  status.textContent = "Loading moderation data...";
+
+  try {
+
+    const [
+      reportsResult,
+      historyResult,
+      roleResult
+    ] = await Promise.all([
+
+      supabaseClient.rpc("get_staff_reports"),
+
+      supabaseClient
+        .from("moderation_logs")
+        .select("id,action,reason,created_at")
+        .order("created_at",{ascending:false})
+        .limit(100),
+
+      supabaseClient
+        .from("blaxk_roles")
+        .select("role")
+        .eq("user_id",userId)
+        .maybeSingle()
+
+    ]);
+
+    if (
+      version !== moderatorRequestVersion ||
+      currentUser?.id !== userId ||
+      !staffAccess
+    ) return;
+
+    if (
+      roleResult.error ||
+      !["owner","admin","moderator"]
+        .includes(roleResult.data?.role)
+    ) {
+
+      closeModeratorAccess();
+
+      clearStaffAccess();
+
+      return;
+
+    }
+
+    if (reportsResult.error) {
+      throw reportsResult.error;
+    }
+
+    if (historyResult.error) {
+      throw historyResult.error;
+    }
+
+    const reports = reportsResult.data || [];
+
+    const history = historyResult.data || [];
+
+    updateModBadge(reports.length);
+
+    document.getElementById("modActionCount")
+      .textContent = history.length;
+
+    const rank =
+      document.getElementById("modCurrentRole");
+
+    rank.replaceChildren();
+
+    rank.appendChild(
+      createRoleTag(roleResult.data.role)
+    );
+
+    renderModeratorReports(reports);
+
+    renderModerationHistory(history);
+
+    status.textContent =
+      "Last updated " +
+      new Date().toLocaleTimeString();
+
+  } catch (error) {
+
+    if (version !== moderatorRequestVersion) return;
+
+    document.getElementById("modReportsList")
+      .replaceChildren();
+
+    document.getElementById("modHistoryList")
+      .replaceChildren();
+
+    status.textContent =
+      "Dashboard error: " + error.message;
+
+  }
+
+}
+
+// DISPLAY REPORTS
+
+function renderModeratorReports(reports) {
+
+  const container =
+    document.getElementById("modReportsList");
+
+  container.replaceChildren();
+
+  if (!reports.length) {
+
+    const empty = document.createElement("div");
+
+    empty.className = "mod-empty";
+
+    empty.textContent = "✅ No pending reports.";
+
+    container.appendChild(empty);
+
+    return;
+
+  }
+
+  reports.forEach(report => {
+
+    const card = document.createElement("div");
+
+    card.className = "mod-report";
+
+    const header = document.createElement("div");
+
+    header.className = "mod-report-header";
+
+    const username = document.createElement("strong");
+
+    username.textContent = "@" + report.username;
+
+    username.style.color = "var(--accent)";
+
+    const reason = document.createElement("span");
+
+    reason.className = "mod-report-reason";
+
+    reason.textContent = report.reason;
+
+    header.append(username,reason);
+
+    const message = document.createElement("div");
+
+    message.className = "mod-report-message";
+
+    message.textContent = report.message;
+
+    const time = document.createElement("div");
+
+    time.className = "mod-report-time";
+
+    time.textContent =
+      "Report #" + report.report_id +
+      " • " +
+      new Date(report.reported_at).toLocaleString();
+
+    const actions = document.createElement("div");
+
+    actions.className = "actions";
+
+    const profile = document.createElement("button");
+
+    profile.textContent = "View Profile";
+
+    profile.onclick = () => {
+      viewPublicProfile(report.reported_user);
+    };
+
+    actions.appendChild(profile);
+
+    card.append(
+      header,
+      message,
+      time,
+      actions
+    );
+
+    container.appendChild(card);
+
+  });
+
+}
+
+// DISPLAY STAFF ACTION HISTORY
+
+function renderModerationHistory(history) {
+
+  const container =
+    document.getElementById("modHistoryList");
+
+  container.replaceChildren();
+
+  if (!history.length) {
+
+    const empty = document.createElement("div");
+
+    empty.className = "mod-empty";
+
+    empty.textContent =
+      "No moderation actions recorded yet.";
+
+    container.appendChild(empty);
+
+    return;
+
+  }
+
+  history.forEach(log => {
+
+    const card = document.createElement("div");
+
+    card.className = "mod-log";
+
+    const action = document.createElement("strong");
+
+    action.textContent = log.action;
+
+    const reason = document.createElement("p");
+
+    reason.textContent =
+      log.reason || "No reason provided.";
+
+    const time = document.createElement("small");
+
+    time.className = "muted";
+
+    time.textContent =
+      new Date(log.created_at).toLocaleString();
+
+    card.append(action,reason,time);
+
+    container.appendChild(card);
+
+  });
+
+}
+
+// CONNECT TO EXISTING CHAT BUTTONS
+
+const previousChatSwitcher = switchChatRoom;
+
+switchChatRoom = async function(room) {
+
+  moderatorPageOpen = false;
+
+  moderatorDashboard.classList.add("hidden");
+
+  modDashboardButton.classList.remove(
+    "active-channel"
+  );
+
+  await previousChatSwitcher(room);
+
+};
+
+// CLEAR PRIVATE INFORMATION
+
+function closeModeratorAccess() {
+
+  moderatorRequestVersion++;
+
+  moderatorPageOpen = false;
+
+  moderatorDashboard.classList.add("hidden");
+
+  modDashboardButton.classList.remove(
+    "active-channel"
+  );
+
+  document.getElementById("modReportsList")
+    .replaceChildren();
+
+  document.getElementById("modHistoryList")
+    .replaceChildren();
+
+  document.getElementById("modCurrentRole")
+    .textContent = "STAFF";
+
+  document.getElementById("modActionCount")
+    .textContent = "0";
+
+  document.getElementById("modStatus")
+    .textContent = "";
+
+  updateModBadge(0);
+
+}
+
+const previousStaffAccessClear = clearStaffAccess;
+
+clearStaffAccess = function() {
+
+  closeModeratorAccess();
+
+  previousStaffAccessClear();
+
+};
+
+// CHECK FOR NEW REPORTS
+
+async function checkNewReports() {
+
+  if (!currentUser || !staffAccess) return;
+
+  const userId = currentUser.id;
+
+  if (moderatorPageOpen) {
+
+    await refreshModeratorDashboard();
+
+    return;
+
+  }
+
+  const { data,error } = await supabaseClient
+    .rpc("get_staff_reports");
+
+  if (
+    currentUser?.id !== userId ||
+    !staffAccess
+  ) return;
+
+  if (error) {
+
+    updateModBadge(0);
+
+    return;
+
+  }
+
+  updateModBadge((data || []).length);
+
+}
+
+// AUTOMATIC REFRESH
+
+setInterval(() => {
+
+  if (!document.hidden && staffAccess) {
+
+    checkNewReports();
+
+  }
+
+},30000);
+
+// ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      if (!session) {
+
+        closeModeratorAccess();
+
+        return;
+
+      }
+
+      setTimeout(() => {
+
+        checkNewReports();
+
+      },1000);
+
+    }
+  );
+
+}
+
+// INITIAL LOAD
+
+setTimeout(checkNewReports,1500);
+
+</script>
 </body>
 </html>
