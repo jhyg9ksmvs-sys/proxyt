@@ -649,7 +649,6 @@ const sites = [
   ["Example","https://example.com"],
   ["Pointer Pointer","https://pointerpointer.com"],
   ["Cat Bounce","https://cat-bounce.com"],
-  ["Radio Garden","https://radio.garden"],
   ["Earth Nullschool","https://earth.nullschool.net"],
   ["Little Alchemy 2","https://littlealchemy2.com"],
   ["Chrome Music Lab","https://musiclab.chromeexperiments.com"],
@@ -708,16 +707,28 @@ function isGameSite(url) {
 }
 const gameNotice = $("gameAccessNotice");
 let gameAccessMessage = "Checking game access…";
+let launchScope = "pending";
+function launchBlocked(url) {
+  return launchScope === "account" || launchScope === "pending" ||
+    (launchScope === "gaming" && isGameSite(url));
+}
 let gameRequest = 0;
 let gameChecked = 0;
 
-function setGameAccess(message, retry=false) {
-  const changed = gameAccessMessage !== message;
+function setGameAccess(message, retry=false, scope=message ? "pending" : "clear") {
+  const changed = gameAccessMessage !== message || launchScope !== scope;
+  launchScope = scope;
   gameAccessMessage = message;
   gameNotice.hidden = !message;
-  $("gameAccessText").textContent = message;
+  $("gameAccessText").textContent = message + (scope === "account" ? " · All launches paused" : "");
   $("gameAccessRetry").hidden = !retry;
-  if (message && isGameSite(browser.getAttribute("src"))) goHome();
+  const locked = scope === "account" || scope === "pending";
+  address.disabled = locked;
+  document.querySelectorAll('nav button, #viewer .actions button').forEach(button => {
+    if (button.getAttribute("onclick") !== "goHome()") button.disabled = locked;
+  });
+  const frameURL = browser.getAttribute("src");
+  if (message && frameURL && frameURL !== "about:blank" && launchBlocked(frameURL)) goHome();
   else if (changed) renderItems();
 }
 
@@ -747,7 +758,7 @@ async function refreshGameAccess() {
     const until = ban.permanent ? "Permanent" : "Until " + new Date(ban.expires_at).toLocaleString();
     const issuer = ban.moderator_name ? "@" + ban.moderator_name : "BLAXK staff";
     setGameAccess([title, ban.reason, "Issued by " + issuer +
-      (ban.moderator_role ? " (" + ban.moderator_role + ")" : ""), until].join(" · "), true);
+      (ban.moderator_role ? " (" + ban.moderator_role + ")" : ""), until].join(" · "), true, ban.ban_type);
   } catch {
     if (ticket === gameRequest && version === accountVersion)
       setGameAccess("Could not verify game access. Check your connection and retry.", true);
@@ -757,12 +768,12 @@ async function refreshGameAccess() {
 }
 
 function allowLaunch(url) {
-  if (!isGameSite(url)) return true;
+  if (!validUrl(url)) return false;
   if (!gameAccessMessage && currentUser && Date.now() - gameChecked > 30000) {
     setGameAccess("Refreshing game access…");
     refreshGameAccess();
   }
-  if (!gameAccessMessage) return true;
+  if (!launchBlocked(url)) return true;
   gameNotice.scrollIntoView({block:"nearest"});
   return false;
 }
@@ -1634,6 +1645,7 @@ function switchTab(index) {
 // NAVIGATION
 
 function navigate() {
+  if (address.disabled) return;
   const url = normalizeUrl(address.value);
 
   if (!url) {
@@ -1817,10 +1829,13 @@ function card(item) {
   title.onclick = () => openPage(url);
   description.onclick = () => openPage(url);
 
-  if (gameAccessMessage && isGameSite(url)) {
+  if (launchBlocked(url)) {
     inside.disabled = external.disabled = true;
     inside.style.opacity = external.style.opacity = "0.5";
-    description.textContent = "Game unavailable";
+    title.onclick = description.onclick = null;
+    title.style.cursor = description.style.cursor = "not-allowed";
+    description.textContent = launchScope === "gaming" ? "Gaming restricted" :
+      launchScope === "account" ? "Account suspended" : "Access pending";
     inside.title = external.title = gameAccessMessage;
   }
   actions.append(inside,external,favorite);
