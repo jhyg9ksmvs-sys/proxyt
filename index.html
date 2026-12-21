@@ -1834,6 +1834,224 @@ initializeAuth().catch(error => {
 });
 
 </script>
+<script>
 
+// BLAXK USERNAME SYSTEM
+
+const usernamePanel = document.createElement("div");
+
+usernamePanel.innerHTML = `
+  <div style="
+    margin-top:18px;
+    padding:18px;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+  ">
+
+    <h3 style="margin-top:0">My Profile</h3>
+
+    <div style="
+      display:flex;
+      align-items:center;
+      gap:15px;
+      margin-bottom:15px;
+    ">
+
+      <div id="profileInitial" style="
+        width:60px;
+        height:60px;
+        border-radius:50%;
+        background:var(--accent);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        font-size:26px;
+        font-weight:bold;
+        color:white;
+      ">?</div>
+
+      <div>
+        <strong id="displayUsername">
+          Loading...
+        </strong>
+
+        <p id="joinedDate" style="
+          color:var(--muted);
+          font-size:13px;
+          margin:6px 0;
+        "></p>
+      </div>
+
+    </div>
+
+    <input
+      id="usernameInput"
+      placeholder="Choose a username"
+      maxlength="20"
+      autocomplete="off"
+      style="
+        width:100%;
+        padding:12px;
+        background:var(--panel);
+        color:var(--text);
+        border:1px solid var(--border);
+        border-radius:8px;
+      "
+    >
+
+    <p style="
+      color:var(--muted);
+      font-size:13px;
+    ">
+      3–20 characters. Letters, numbers and underscores only.
+      Your username is public.
+    </p>
+
+    <button
+      class="primary"
+      id="saveUsernameButton"
+      onclick="saveUsername()">
+      Save username
+    </button>
+
+    <p id="usernameStatus"></p>
+
+  </div>
+`;
+
+document.getElementById("signedIn")
+  .appendChild(usernamePanel);
+
+// LOAD PROFILE
+
+async function loadUsername() {
+  if (!currentUser || !supabaseClient) return;
+
+  const userId = currentUser.id;
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("username,created_at")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (currentUser?.id !== userId) return;
+
+  if (error || !data) {
+    document.getElementById("displayUsername")
+      .textContent = "Profile unavailable";
+
+    document.getElementById("usernameStatus")
+      .textContent = error?.message || "Profile not found.";
+
+    return;
+  }
+
+  document.getElementById("displayUsername")
+    .textContent = "@" + data.username;
+
+  document.getElementById("usernameInput")
+    .value = data.username;
+
+  document.getElementById("profileInitial")
+    .textContent = data.username.charAt(0).toUpperCase();
+
+  if (data.created_at) {
+    document.getElementById("joinedDate")
+      .textContent = "Member since " +
+      new Date(data.created_at).toLocaleDateString();
+  }
+}
+
+// SAVE USERNAME
+
+async function saveUsername() {
+  if (!currentUser) return;
+
+  const username = document
+    .getElementById("usernameInput")
+    .value.trim();
+
+  const status = document.getElementById("usernameStatus");
+
+  const button = document.getElementById("saveUsernameButton");
+
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+    status.style.color = "#ff6060";
+
+    status.textContent =
+      "Use 3–20 letters, numbers or underscores.";
+
+    return;
+  }
+
+  button.disabled = true;
+
+  status.style.color = "var(--muted)";
+  status.textContent = "Saving username...";
+
+  try {
+    const { error } = await supabaseClient
+      .rpc("change_username", {
+        new_username: username
+      });
+
+    if (error) {
+      status.style.color = "#ff6060";
+
+      if (error.code === "23505") {
+        status.textContent = "Username already taken.";
+      } else {
+        status.textContent = error.message;
+      }
+
+      return;
+    }
+
+    status.style.color = "#38cc75";
+    status.textContent = "Username updated successfully!";
+
+    await loadUsername();
+    await loadChatMessages();
+
+  } catch (error) {
+    status.style.color = "#ff6060";
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// AUTOMATIC PROFILE LOADING
+
+if (supabaseClient) {
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    setTimeout(() => {
+      if (session?.user) {
+        loadUsername();
+      } else {
+        document.getElementById("usernameInput").value = "";
+        document.getElementById("displayUsername").textContent = "";
+        document.getElementById("joinedDate").textContent = "";
+        document.getElementById("usernameStatus").textContent = "";
+        document.getElementById("profileInitial").textContent = "?";
+      }
+    }, 100);
+  });
+}
+
+if (currentUser) {
+  loadUsername();
+}
+
+document.getElementById("usernameInput")
+  .addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      saveUsername();
+    }
+  });
+
+</script>
 </body>
 </html>
