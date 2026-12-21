@@ -6296,5 +6296,610 @@ if (supabaseClient) {
 setTimeout(checkNewReports,1500);
 
 </script>
+  <style>
+
+.penalty-controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+
+.penalty-controls select {
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px;
+}
+
+.warn-button {
+  background:#a16207;
+  color:white;
+}
+
+.timeout-button {
+  background:#b91c1c;
+  color:white;
+}
+
+#timeoutBanner {
+  background:#3b111b;
+  border:1px solid #ff5050;
+  color:#ffaaaa;
+  padding:16px;
+  border-radius:12px;
+  margin-bottom:15px;
+}
+
+#timeoutCountdown {
+  font-size:24px;
+  font-weight:900;
+  color:#ff6060;
+  margin-top:10px;
+  font-variant-numeric:tabular-nums;
+}
+
+#warningModal {
+  width:min(450px,92%);
+  background:var(--panel);
+  color:var(--text);
+  border:2px solid #eab308;
+  border-radius:16px;
+  padding:25px;
+  text-align:center;
+}
+
+#warningModal::backdrop {
+  background:rgba(0,0,0,.8);
+}
+
+.warning-icon {
+  font-size:50px;
+  margin-bottom:15px;
+}
+
+.warning-reason {
+  padding:15px;
+  background:var(--card);
+  border-radius:10px;
+  margin:15px 0;
+  overflow-wrap:anywhere;
+}
+
+</style>
+
+<!-- WARNING NOTIFICATION -->
+
+<dialog id="warningModal">
+
+  <div class="warning-icon">⚠️</div>
+
+  <h2 style="color:#eab308">
+    Official BLAXK Warning
+  </h2>
+
+  <p>
+    You have received a warning from the moderation team.
+  </p>
+
+  <div
+    class="warning-reason"
+    id="warningReason">
+  </div>
+
+  <p id="warningDate" class="muted"></p>
+
+  <p>
+    Please follow the community rules.
+    Further violations may result in a timeout or ban.
+  </p>
+
+  <button
+    class="primary"
+    onclick="acknowledgeWarning()">
+    I Understand
+  </button>
+
+</dialog>
+
+<script>
+
+// BLAXK WARNING AND TIMEOUT SYSTEM
+
+let activeTimeout = null;
+let activeWarningId = null;
+let penaltyAccountId = null;
+let penaltyRequestVersion = 0;
+
+const acknowledgedWarnings = new Set();
+
+// CREATE TIMEOUT BANNER
+
+const timeoutBanner = document.createElement("div");
+
+timeoutBanner.id = "timeoutBanner";
+
+timeoutBanner.classList.add("hidden");
+
+timeoutBanner.innerHTML = `
+
+  <strong>🔇 You have been timed out</strong>
+
+  <p id="timeoutReason"></p>
+
+  <div id="timeoutCountdown"></div>
+
+  <p style="font-size:13px">
+    You can still read public chat.
+    Messaging will automatically return when
+    your timeout expires.
+  </p>
+
+`;
+
+document.getElementById("chatMessages")
+  .before(timeoutBanner);
+
+// ADD PUNISHMENT BUTTONS TO REPORTS
+
+const reportsBeforePenalties = renderModeratorReports;
+
+renderModeratorReports = function(reports) {
+
+  reportsBeforePenalties(reports);
+
+  const cards = document.querySelectorAll(
+    "#modReportsList .mod-report"
+  );
+
+  cards.forEach((card,index) => {
+
+    const report = reports[index];
+
+    if (!report) return;
+
+    const controls = document.createElement("div");
+
+    controls.className = "penalty-controls";
+
+    const warnButton = document.createElement("button");
+
+    warnButton.className = "warn-button";
+
+    warnButton.textContent = "⚠️ Warn";
+
+    const duration = document.createElement("select");
+
+    const options = [
+      [1,"1 minute"],
+      [5,"5 minutes"],
+      [10,"10 minutes"],
+      [30,"30 minutes"],
+      [60,"1 hour"],
+      [1440,"24 hours"]
+    ];
+
+    options.forEach(item => {
+
+      const option = document.createElement("option");
+
+      option.value = item[0];
+
+      option.textContent = item[1];
+
+      duration.appendChild(option);
+
+    });
+
+    const timeoutButton =
+      document.createElement("button");
+
+    timeoutButton.className = "timeout-button";
+
+    timeoutButton.textContent = "🔇 Timeout";
+
+    async function issuePenalty(minutes) {
+
+      const action = minutes === 0
+        ? "Warn @" + report.username + "?"
+        : "Timeout @" + report.username +
+          " for " +
+          duration.selectedOptions[0].textContent + "?";
+
+      if (!confirm(action)) return;
+
+      const buttons = card.querySelectorAll(
+        "button, select"
+      );
+
+      buttons.forEach(element => {
+        element.disabled = true;
+      });
+
+      try {
+
+        const { error } = await supabaseClient
+          .rpc("issue_chat_penalty", {
+            target_report: report.report_id,
+            duration_minutes: minutes
+          });
+
+        if (error) throw error;
+
+        alert(
+          minutes === 0
+            ? "Warning issued successfully."
+            : "Timeout issued successfully."
+        );
+
+        await refreshModeratorDashboard();
+
+      } catch (error) {
+
+        alert("Moderation failed: " + error.message);
+
+      } finally {
+
+        buttons.forEach(element => {
+          element.disabled = false;
+        });
+
+      }
+
+    }
+
+    warnButton.onclick = () => issuePenalty(0);
+
+    timeoutButton.onclick = () => {
+      issuePenalty(Number(duration.value));
+    };
+
+    controls.append(
+      warnButton,
+      duration,
+      timeoutButton
+    );
+
+    card.appendChild(controls);
+
+  });
+
+};
+
+// CHECK USER PENALTIES
+
+async function checkUserPenalties() {
+
+  if (!currentUser || !supabaseClient) return;
+
+  const userId = currentUser.id;
+
+  const version = ++penaltyRequestVersion;
+
+  try {
+
+    const [timeouts,warnings] = await Promise.all([
+
+      supabaseClient
+        .from("chat_penalties")
+        .select("id,reason,expires_at")
+        .eq("user_id",userId)
+        .eq("penalty_type","timeout")
+        .order("expires_at",{ascending:false})
+        .limit(1),
+
+      supabaseClient
+        .from("chat_penalties")
+        .select("id,reason,created_at")
+        .eq("user_id",userId)
+        .eq("penalty_type","warning")
+        .order("created_at",{ascending:false})
+        .limit(20)
+
+    ]);
+
+    if (
+      version !== penaltyRequestVersion ||
+      currentUser?.id !== userId
+    ) return;
+
+    if (timeouts.error) throw timeouts.error;
+
+    if (warnings.error) throw warnings.error;
+
+    penaltyAccountId = userId;
+
+    const timeout = timeouts.data?.[0];
+
+    if (
+      timeout &&
+      new Date(timeout.expires_at).getTime() > Date.now()
+    ) {
+
+      activeTimeout = timeout;
+
+    } else {
+
+      activeTimeout = null;
+
+    }
+
+    updateTimeoutCountdown();
+
+    const unseenWarning = (warnings.data || []).find(
+      warning => {
+
+        const key =
+          "blaxkWarning_" + userId + "_" + warning.id;
+
+        if (acknowledgedWarnings.has(key)) return false;
+
+        try {
+
+          return localStorage.getItem(key) !== "seen";
+
+        } catch {
+
+          return true;
+
+        }
+
+      }
+    );
+
+    if (
+      unseenWarning &&
+      !document.getElementById("warningModal").open
+    ) {
+
+      showWarningNotification(unseenWarning);
+
+    }
+
+  } catch (error) {
+
+    console.error(
+      "Penalty check failed:",
+      error.message
+    );
+
+  }
+
+}
+
+// DISPLAY WARNING NOTIFICATION
+
+function showWarningNotification(warning) {
+
+  activeWarningId = warning.id;
+
+  document.getElementById("warningReason")
+    .textContent = "Reason: " + warning.reason;
+
+  document.getElementById("warningDate")
+    .textContent =
+      "Issued " +
+      new Date(warning.created_at).toLocaleString();
+
+  const modal = document.getElementById("warningModal");
+
+  if (!modal.open) {
+
+    modal.showModal();
+
+  }
+
+}
+
+// ACKNOWLEDGE WARNING
+
+function acknowledgeWarning() {
+
+  if (
+    currentUser &&
+    activeWarningId !== null &&
+    currentUser.id === penaltyAccountId
+  ) {
+
+    const key =
+      "blaxkWarning_" +
+      currentUser.id + "_" +
+      activeWarningId;
+
+    acknowledgedWarnings.add(key);
+
+    try {
+
+      localStorage.setItem(key,"seen");
+
+    } catch {}
+
+  }
+
+  activeWarningId = null;
+
+  document.getElementById("warningModal").close();
+
+  checkUserPenalties();
+
+}
+
+// TIMEOUT COUNTDOWN
+
+function updateTimeoutCountdown() {
+
+  const input = document.getElementById("chatInput");
+
+  const countdown =
+    document.getElementById("timeoutCountdown");
+
+  if (
+    !activeTimeout ||
+    !currentUser ||
+    currentUser.id !== penaltyAccountId
+  ) {
+
+    timeoutBanner.classList.add("hidden");
+
+    input.disabled = false;
+
+    input.placeholder = "Write a message...";
+
+    return;
+
+  }
+
+  const remaining =
+    new Date(activeTimeout.expires_at).getTime()
+    - Date.now();
+
+  if (remaining <= 0) {
+
+    activeTimeout = null;
+
+    timeoutBanner.classList.add("hidden");
+
+    input.disabled = false;
+
+    input.placeholder = "Write a message...";
+
+    document.getElementById("chatStatus")
+      .textContent = "Your timeout has expired.";
+
+    return;
+
+  }
+
+  timeoutBanner.classList.remove("hidden");
+
+  document.getElementById("timeoutReason")
+    .textContent = "Reason: " + activeTimeout.reason;
+
+  input.disabled = true;
+
+  input.placeholder = "You are timed out.";
+
+  const totalSeconds = Math.ceil(remaining / 1000);
+
+  const hours = Math.floor(totalSeconds / 3600);
+
+  const minutes = Math.floor(
+    (totalSeconds % 3600) / 60
+  );
+
+  const seconds = totalSeconds % 60;
+
+  countdown.textContent =
+    String(hours).padStart(2,"0") + ":" +
+    String(minutes).padStart(2,"0") + ":" +
+    String(seconds).padStart(2,"0");
+
+}
+
+// PREVENT SENDING DURING TIMEOUT
+
+const sendBeforeTimeout = sendChatMessage;
+
+sendChatMessage = async function() {
+
+  if (
+    activeTimeout &&
+    currentUser?.id === penaltyAccountId &&
+    new Date(activeTimeout.expires_at).getTime() > Date.now()
+  ) {
+
+    document.getElementById("chatStatus")
+      .textContent =
+        "You cannot send messages during a timeout.";
+
+    return;
+
+  }
+
+  await sendBeforeTimeout();
+
+};
+
+// CLEAR PENALTIES WHEN SWITCHING ACCOUNTS
+
+function clearPenaltyDisplay() {
+
+  penaltyRequestVersion++;
+
+  activeTimeout = null;
+
+  activeWarningId = null;
+
+  penaltyAccountId = null;
+
+  document.getElementById("warningModal").close();
+
+  document.getElementById("warningReason")
+    .textContent = "";
+
+  document.getElementById("timeoutReason")
+    .textContent = "";
+
+  updateTimeoutCountdown();
+
+}
+
+// AUTOMATIC UPDATES
+
+setInterval(updateTimeoutCountdown,1000);
+
+setInterval(() => {
+
+  if (currentUser && !document.hidden) {
+
+    checkUserPenalties();
+
+  }
+
+},15000);
+
+document.addEventListener("visibilitychange",() => {
+
+  if (!document.hidden && currentUser) {
+
+    checkUserPenalties();
+
+  }
+
+});
+
+// ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      if (
+        !session ||
+        session.user.id !== penaltyAccountId
+      ) {
+
+        clearPenaltyDisplay();
+
+      }
+
+      if (session) {
+
+        setTimeout(checkUserPenalties,300);
+
+      }
+
+    }
+  );
+
+}
+
+// STARTUP
+
+setTimeout(checkUserPenalties,1000);
+
+</script>
 </body>
 </html>
