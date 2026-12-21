@@ -2633,5 +2633,252 @@ if (currentUser) {
 loadChatMessages();
 
 </script>
+  <style>
+.blaxk-role-tag {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:3px 8px;
+  border-radius:6px;
+  font-size:11px;
+  font-weight:900;
+  letter-spacing:0.5px;
+  white-space:nowrap;
+}
+
+.role-owner {
+  color:#ffd700;
+  background:#3d3300;
+  border:1px solid #ffd700;
+  box-shadow:0 0 8px #ffd70040;
+}
+
+.role-co_owner {
+  color:#ff69b4;
+  background:#40152c;
+  border:1px solid #ff69b4;
+  box-shadow:0 0 8px #ff69b440;
+}
+
+.role-admin {
+  color:#ff5555;
+  background:#401515;
+  border:1px solid #ff5555;
+}
+
+.role-moderator {
+  color:#bd85ff;
+  background:#32184d;
+  border:1px solid #bd85ff;
+}
+
+.role-verified {
+  color:#55baff;
+  background:#102c45;
+  border:1px solid #55baff;
+}
+
+.role-member {
+  color:#50e887;
+  background:#103b24;
+  border:1px solid #50e887;
+}
+
+.role-new {
+  color:#cccccc;
+  background:#303030;
+  border:1px solid #888888;
+}
+</style>
+
+<script>
+
+// BLAXK ROLE TAG SYSTEM
+
+const blaxkRoleNames = {
+  owner: "OWNER",
+  co_owner: "CO-OWNER",
+  admin: "ADMIN",
+  moderator: "MOD",
+  verified: "VERIFIED",
+  member: "MEMBER",
+  new: "NEW"
+};
+
+function createRoleTag(role) {
+  if (!Object.hasOwn(blaxkRoleNames, role)) {
+    role = "member";
+  }
+
+  const tag = document.createElement("span");
+
+  tag.className = "blaxk-role-tag role-" + role;
+
+  tag.textContent = blaxkRoleNames[role];
+
+  return tag;
+}
+
+// LOAD ROLES FROM SUPABASE
+
+async function getBlaxkRoles(userIds) {
+  if (!supabaseClient || !userIds.length) {
+    return {};
+  }
+
+  const { data, error } = await supabaseClient
+    .rpc("get_chat_roles", {
+      user_ids: [...new Set(userIds)]
+    });
+
+  if (error) {
+    console.error("Role loading failed:", error.message);
+    return {};
+  }
+
+  const roles = {};
+
+  (data || []).forEach(row => {
+    roles[row.user_id] = row.role;
+  });
+
+  return roles;
+}
+
+// ADD TAGS BESIDE CHAT USERNAMES
+
+const chatRendererBeforeRoles = renderChatMessages;
+
+let roleRenderVersion = 0;
+
+renderChatMessages = function(rows) {
+  const version = ++roleRenderVersion;
+
+  chatRendererBeforeRoles(rows);
+
+  if (!rows || !rows.length) return;
+
+  const userIds = rows.map(row => row.user_id);
+
+  getBlaxkRoles(userIds).then(roles => {
+
+    if (version !== roleRenderVersion) return;
+
+    const messages = document.querySelectorAll(
+      "#chatMessages .chat-message"
+    );
+
+    messages.forEach((message, index) => {
+      const row = rows[index];
+
+      if (!row) return;
+
+      const meta = message.querySelector(".chat-meta");
+
+      if (!meta) return;
+
+      const role = roles[row.user_id];
+
+      if (!role) return;
+
+      const oldTag = meta.querySelector(".blaxk-role-tag");
+
+      if (oldTag) oldTag.remove();
+
+      const tag = createRoleTag(role);
+
+      const profileButton =
+        meta.querySelector(".profile-link");
+
+      if (profileButton) {
+        profileButton.after(tag);
+      } else {
+        meta.prepend(tag);
+      }
+    });
+
+  }).catch(console.error);
+};
+
+// ADD TAG TO YOUR PROFILE
+
+async function loadMyRoleTag() {
+  const username =
+    document.getElementById("displayUsername");
+
+  if (!username) return;
+
+  document.getElementById("myRoleTag")?.remove();
+
+  if (!currentUser) return;
+
+  const userId = currentUser.id;
+
+  const roles = await getBlaxkRoles([userId]);
+
+  if (currentUser?.id !== userId) return;
+
+  const role = roles[userId];
+
+  if (!role) return;
+
+  document.getElementById("myRoleTag")?.remove();
+
+  const tag = createRoleTag(role);
+
+  tag.id = "myRoleTag";
+  tag.style.marginLeft = "8px";
+
+  username.after(tag);
+}
+
+// ADD TAGS TO PUBLIC PROFILES
+
+if (typeof viewPublicProfile === "function") {
+
+  const originalPublicProfile = viewPublicProfile;
+
+  let publicRoleVersion = 0;
+
+  viewPublicProfile = async function(userId) {
+
+    const version = ++publicRoleVersion;
+
+    document.getElementById("publicRoleTag")?.remove();
+
+    await originalPublicProfile(userId);
+
+    const roles = await getBlaxkRoles([userId]);
+
+    if (version !== publicRoleVersion) return;
+
+    const username =
+      document.getElementById("publicUsername");
+
+    if (!username || !roles[userId]) return;
+
+    const tag = createRoleTag(roles[userId]);
+
+    tag.id = "publicRoleTag";
+
+    username.after(tag);
+  };
+}
+
+// AUTOMATIC ROLE LOADING
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(() => {
+    setTimeout(() => {
+      loadMyRoleTag();
+    }, 150);
+  });
+
+  loadMyRoleTag();
+  loadChatMessages();
+}
+
+</script>
 </body>
 </html>
