@@ -394,6 +394,10 @@ dialog input, dialog select {
   <button class="primary" onclick="navigate()">Go</button>
 </nav>
 
+<aside id="gameAccessNotice" role="status" style="margin:12px auto;max-width:1080px;padding:14px 18px;background:var(--panel);border-left:4px solid var(--accent);border-radius:8px;overflow-wrap:anywhere">
+  <span id="gameAccessText">Checking game access…</span>
+  <button hidden id="gameAccessRetry" type="button">Check again</button>
+</aside>
 <div id="home">
 
   <h1>Welcome to BLAXK</h1>
@@ -691,6 +695,86 @@ let authInitialized = false;
 const address = $("address");
 const browser = $("browser");
 
+// Game launch controls. Supabase remains authoritative for account data.
+const gameHosts = [
+  "littlealchemy2.com", "sandspiel.club", "adarkroom.doublespeakgames.com",
+  "2048cupcakes.com", "flappybird.io", "fastwebgames.com", "hoodamath.com",
+  "pointerpointer.com", "cat-bounce.com"
+];
+function isGameSite(url) {
+  if (!validUrl(url)) return false;
+  const host = new URL(url).hostname.toLowerCase().replace(/\.+$/, "");
+  return gameHosts.some(domain => host === domain || host.endsWith("." + domain));
+}
+const gameNotice = $("gameAccessNotice");
+let gameAccessMessage = "Checking game access…";
+let gameRequest = 0;
+let gameChecked = 0;
+
+function setGameAccess(message, retry=false) {
+  const changed = gameAccessMessage !== message;
+  gameAccessMessage = message;
+  gameNotice.hidden = !message;
+  $("gameAccessText").textContent = message;
+  $("gameAccessRetry").hidden = !retry;
+  if (message && isGameSite(browser.getAttribute("src"))) goHome();
+  else if (changed) renderItems();
+}
+
+async function refreshGameAccess() {
+  const ticket = ++gameRequest;
+  const version = accountVersion;
+  if (!authInitialized) {
+    setGameAccess("Game access unavailable. Reload BLAXK to try again.");
+    return;
+  }
+  if (!currentUser) {
+    setGameAccess("");
+    return;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const {data,error} = await supabaseClient.rpc("get_my_restrictions")
+      .abortSignal(controller.signal);
+    if (ticket !== gameRequest || version !== accountVersion) return;
+    if (error || !Array.isArray(data)) throw error || new Error("No response");
+    const ban = data.find(r => r.ban_type === "account") ||
+                data.find(r => r.ban_type === "gaming");
+    gameChecked = Date.now();
+    if (!ban) return setGameAccess("");
+    const title = ban.ban_type === "account" ? "Account suspended" : "Gaming restricted";
+    const until = ban.permanent ? "Permanent" : "Until " + new Date(ban.expires_at).toLocaleString();
+    const issuer = ban.moderator_name ? "@" + ban.moderator_name : "BLAXK staff";
+    setGameAccess([title, ban.reason, "Issued by " + issuer +
+      (ban.moderator_role ? " (" + ban.moderator_role + ")" : ""), until].join(" · "), true);
+  } catch {
+    if (ticket === gameRequest && version === accountVersion)
+      setGameAccess("Could not verify game access. Check your connection and retry.", true);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function allowLaunch(url) {
+  if (!isGameSite(url)) return true;
+  if (!gameAccessMessage && currentUser && Date.now() - gameChecked > 30000) {
+    setGameAccess("Refreshing game access…");
+    refreshGameAccess();
+  }
+  if (!gameAccessMessage) return true;
+  gameNotice.scrollIntoView({block:"nearest"});
+  return false;
+}
+$("gameAccessRetry").onclick = refreshGameAccess;
+setInterval(() => {
+  if (currentUser && !document.hidden) refreshGameAccess();
+},15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentUser) refreshGameAccess();
+});
+
+
 // LOCAL STORAGE
 
 function storageKey(name) {
@@ -846,6 +930,9 @@ async function applyUser(user) {
   authInitialized = true;
   accountVersion++;
   currentUser = user || null;
+  gameChecked = 0;
+  setGameAccess(currentUser ? "Checking game access…" : "");
+  refreshGameAccess();
   cloudReady = false;
 
   $("blockedModal").close();
@@ -962,6 +1049,7 @@ async function signOut() {
 
 async function initializeAuth() {
   if (!supabaseClient) {
+    setGameAccess("Game access unavailable. Reload BLAXK to try again.");
     setAccountMessage("Supabase could not load.");
     $("chatMessages").textContent = "Chat unavailable.";
     return;
@@ -1557,7 +1645,7 @@ function navigate() {
 }
 
 function navigateTo(url) {
-  if (!validUrl(url)) return;
+  if (!validUrl(url) || !allowLaunch(url)) return;
 
   if (!pages.length) newTab();
 
@@ -1583,6 +1671,7 @@ function navigateTo(url) {
 
 function showPage(url) {
   if (!validUrl(url)) return;
+  if (!allowLaunch(url)) return goHome();
 
   if (new URL(url).origin === location.origin) {
     alert("Open this website externally.");
@@ -1653,6 +1742,7 @@ function openExternal() {
 
   if (!page || !validUrl(page.url)) return;
 
+  if (!allowLaunch(page.url)) return;
   window.open(page.url,"_blank","noopener,noreferrer");
 }
 
@@ -1712,7 +1802,7 @@ function card(item) {
   external.textContent = "External";
 
   external.onclick = () => {
-    if (validUrl(url)) {
+    if (validUrl(url) && allowLaunch(url)) {
       window.open(url,"_blank","noopener,noreferrer");
     }
   };
@@ -1727,6 +1817,12 @@ function card(item) {
   title.onclick = () => openPage(url);
   description.onclick = () => openPage(url);
 
+  if (gameAccessMessage && isGameSite(url)) {
+    inside.disabled = external.disabled = true;
+    inside.style.opacity = external.style.opacity = "0.5";
+    description.textContent = "Game unavailable";
+    inside.title = external.title = gameAccessMessage;
+  }
   actions.append(inside,external,favorite);
 
   container.append(title,description,actions);
@@ -1839,6 +1935,7 @@ updateClock();
 setInterval(updateClock,1000);
 
 initializeAuth().catch(error => {
+  if (!authInitialized) setGameAccess("Game access unavailable. Reload BLAXK to try again.");
   setAccountMessage("Account error: " + error.message);
   $("chatMessages").textContent = "Chat unavailable.";
 });
