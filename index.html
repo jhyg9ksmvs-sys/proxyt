@@ -8234,5 +8234,212 @@ setTimeout(() => {
 }, 1200);
 
 </script>
+<!-- BLAXK Friends -->
+<style>
+#bxFriends{width:min(570px,94vw);max-height:88dvh;overflow:auto;padding:20px;overflow-wrap:anywhere}
+#bxFriends [hidden],#bxFriendCount[hidden]{display:none!important}
+#bxFriendCount{display:inline-block;background:#fff;color:#51239f;border-radius:20px;min-width:21px;padding:2px 6px;margin-left:6px;font-weight:800}
+#bxFriends h2{margin:0;flex:1}
+#bxFriends header,#bxFriends nav,#bxFriends form,.bf-row,.bf-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bxFriends header,#bxFriends nav{padding:0 0 14px;background:none;position:static;border:0}
+#bxFriends nav{padding-top:14px}
+#bxFriends nav button[aria-pressed=true]{background:var(--accent);color:#fff}
+#bxFriends input{min-width:110px;flex:1;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:12px;margin:0}
+#bxFriends button{font-size:14px}
+#bxFriends button:disabled{opacity:.55;cursor:wait}
+#bxFriendStatus{margin:10px 0;color:var(--muted);font-size:14px}
+.bf-row{padding:14px 0;border-top:1px solid var(--border)}
+.bf-user{min-width:110px;flex:1;display:flex;flex-direction:column;gap:5px}
+.bf-user small{color:var(--muted)}
+.bf-user button{text-align:left;font-weight:bold;color:var(--text);background:none;padding:4px 0;overflow-wrap:anywhere}
+.bf-actions{margin-left:auto}
+</style>
+<dialog id="bxFriends" aria-labelledby="bxFriendTitle">
+  <header><h2 id="bxFriendTitle">Friends</h2>
+    <button id="bxReload" type="button">Refresh</button>
+    <button id="bxClose" type="button">Close</button>
+  </header>
+  <form id="bxFind">
+    <input id="bxQuery" aria-label="Search by username" placeholder="Find a username" maxlength="21" autocomplete="off" required>
+    <button type="submit" class="primary">Search</button>
+  </form>
+  <nav id="bxFriendTabs" aria-label="Friend lists"></nav>
+  <div id="bxFriendStatus" role="status"></div>
+  <div id="bxFriendRows"></div>
+</dialog>
+<script>
+(()=>{
+  const el=id=>document.getElementById(id);
+  const dialog=el("bxFriends"), rows=el("bxFriendRows"), status=el("bxFriendStatus");
+  const tabs=el("bxFriendTabs"), query=el("bxQuery");
+  const trigger=document.createElement("button");
+  trigger.className="primary";
+  trigger.type="button";
+  trigger.id="bxOpenFriends";
+  trigger.setAttribute("aria-haspopup","dialog");
+  trigger.innerHTML='Friends<span id="bxFriendCount" aria-live="polite" hidden></span>';
+  document.querySelector("#signedIn .actions").prepend(trigger);
+  const badge=el("bxFriendCount");
+  const names={friends:"Friends",received:"Requests",sent:"Sent"};
+  const empty={friends:"Find a friend by searching for their username.",received:"No incoming requests.",sent:"No outgoing requests.",search:"No matching usernames."};
+  let owner=null, active="friends", list=[], matches=[], term="", generation=0, revision=0, busy=false;
+  function allowed(){
+    return currentUser && currentUser.id===owner && supabaseClient && launchScope!=="account" &&
+      !document.body.classList.contains("site-banned");
+  }
+  function sync(){
+    const next=(launchScope==="account"||document.body.classList.contains("site-banned"))?null:currentUser?.id||null;
+    trigger.hidden=!next;
+    trigger.disabled=!next;
+    if(next===owner)return;
+    owner=next;
+    generation++;revision++;
+    busy=false;list=[];matches=[];query.value=term="";
+    active="friends";
+    if(dialog.open)dialog.close();
+    rows.replaceChildren();tabs.replaceChildren();
+    status.textContent=badge.textContent="";
+    badge.hidden=true;
+    if(next) void load();
+  }
+  function button(text,action,primary=false){
+    const b=document.createElement("button");
+    b.type="button";b.textContent=text;b.onclick=action;
+    if(primary)b.className="primary";
+    return b;
+  }
+  function render(){
+    const count=list.filter(r=>r.friendship_status==="received").length;
+    badge.hidden=!count;
+    badge.textContent=count?String(count):"";
+    trigger.setAttribute("aria-label",count?"Friends, "+count+" incoming requests":"Friends");
+    if(!dialog.open || !allowed())return;
+    const oldScroll=dialog.scrollTop;
+    tabs.replaceChildren();rows.replaceChildren();
+    for(const [key,title] of Object.entries(names)){
+      const total=list.filter(r=>r.friendship_status===key).length;
+      const tab=button(title+" ("+total+")",()=>{
+        if(busy)return;
+        revision++;active=key;matches=[];term="";query.value="";
+        status.textContent="";render();void load();
+      });
+      tab.setAttribute("aria-pressed",String(key===active));
+      tabs.append(tab);
+    }
+    const data=active==="search"?matches:list.filter(r=>r.friendship_status===active);
+    if(!data.length)rows.textContent=empty[active];
+    for(const row of data){
+      const card=document.createElement("div");card.className="bf-row";
+      const profile=document.createElement("div");profile.className="bf-user";
+      profile.append(button("@"+row.username,()=>viewPublicProfile(row.user_id)));
+      const detail=document.createElement("small");
+      const state=row.friendship_status;
+      detail.textContent=state==="friends"&&row.friends_since?
+        "Friends since "+new Date(row.friends_since).toLocaleDateString():
+        ({friends:"Friends",sent:"Request sent",received:"Wants to be friends",none:"Not friends"})[state];
+      profile.append(detail);
+      const actions=document.createElement("div");actions.className="bf-actions";
+      function add(label,action,primary=false){
+        const b=button(label,()=>change(row,action),primary);
+        b.disabled=busy;
+        actions.append(b);
+      }
+      if(state==="none")add("Add friend","send",true);
+      if(state==="received"){add("Accept","accept",true);add("Decline","decline");}
+      if(state==="sent")add("Cancel request","cancel");
+      if(state==="friends")add("Remove","remove");
+      card.append(createAvatar(row,row.user_id,38),profile,actions);
+      rows.append(card);
+    }
+    dialog.scrollTop=oldScroll;
+  }
+  async function request(name,args){
+    const {data,error}=await supabaseClient.rpc(name,args);
+    if(error)throw error;
+    return data;
+  }
+  async function load(message="",quiet=false){
+    if(!allowed()||busy)return;
+    const token=++revision;
+    if(!quiet && dialog.open)status.textContent="Loading…";
+    try{
+      const all=[];
+      for(let start=0;;start+=100){
+        const {data,error}=await supabaseClient.rpc("get_blaxk_friends")
+          .order("requested_at",{ascending:false}).order("friendship_id",{ascending:false}).range(start,start+99);
+        if(token!==revision||!allowed())return;
+        if(error)throw error;
+        all.push(...data);
+        if(data.length<100)break;
+      }
+      const results=active==="search"&&dialog.open?
+        await request("search_blaxk_users",{search_text:term}):[];
+      if(token!==revision||!allowed())return;
+      const changed=JSON.stringify([all,results])!==JSON.stringify([list,matches]);
+      list=all;matches=results;
+      if(changed||!quiet)render();
+      if(!quiet)status.textContent=message||(active==="search"?"Results for @"+term:"");
+    }catch(e){
+      if(token===revision&&allowed()){
+        if(!quiet){matches=[];render();}
+        status.textContent="Could not refresh friends. "+e.message;
+      }
+    }
+  }
+  async function change(row,action){
+    if(busy||!allowed()||!dialog.open)return;
+    if(action==="remove"&&!confirm("Remove @"+row.username+" from your friends?"))return;
+    const session=generation;
+    busy=true;revision++;render();status.textContent="Saving…";
+    let message;
+    try{
+      message=action==="send"?await request("send_friend_request",{target_user:row.user_id}):
+        await request("manage_friendship",{friendship_id:row.friendship_id,chosen_action:action});
+    }catch(e){message=e.message;}
+    if(session!==generation)return;
+    busy=false;
+    if(allowed())await load(message);
+  }
+  trigger.onclick=()=>{
+    sync();if(!allowed())return;
+    active=list.some(r=>r.friendship_status==="received")?"received":"friends";
+    query.value=term="";matches=[];
+    dialog.showModal();render();void load();
+  };
+  el("bxFind").onsubmit=e=>{
+    e.preventDefault();
+    if(!allowed()||busy)return;
+    const text=query.value.trim().replace(/^@/,"");
+    if(!/^[a-z0-9_]{3,20}$/i.test(text)){
+      status.textContent="Use 3 to 20 letters, numbers or underscores.";return;
+    }
+    active="search";term=text;matches=[];render();void load();
+  };
+  el("bxClose").onclick=()=>dialog.close();
+  el("bxReload").onclick=()=>load();
+  dialog.addEventListener("close",()=>{
+    if(dialog.open)return;
+    revision++;active="friends";term=query.value="";matches=[];rows.replaceChildren();status.textContent="";
+  });
+  const applyBeforeFriends=applyUser;
+  applyUser=function(user){
+    const result=applyBeforeFriends(user);
+    sync();return result;
+  };
+  const blockBeforeFriends=blockUser;
+  blockUser=async function(id){
+    try{return await blockBeforeFriends(id);}
+    finally{if(allowed())await load();}
+  };
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  const accessBeforeFriends=setGameAccess;
+  setGameAccess=function(...args){accessBeforeFriends(...args);sync();};
+  function poll(){if(!document.hidden){sync();if(allowed()&&!busy)void load("",true);}}
+  setInterval(poll,15000);
+  document.addEventListener("visibilitychange",poll);
+  sync();
+})();
+</script>
+
 </body>
 </html>
