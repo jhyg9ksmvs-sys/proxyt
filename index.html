@@ -4612,5 +4612,712 @@ if (supabaseClient) {
 }
 
 </script>
+  <style>
+
+#chatSwitcher {
+  display:flex;
+  gap:10px;
+  margin-bottom:18px;
+  padding:6px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:12px;
+}
+
+#chatSwitcher button {
+  flex:1;
+  padding:13px;
+  font-weight:bold;
+  background:transparent;
+  color:var(--muted);
+}
+
+#chatSwitcher button.active-channel {
+  background:var(--accent);
+  color:white;
+}
+
+#staffChatPanel {
+  border:1px solid var(--accent);
+  background:var(--panel);
+  border-radius:14px;
+  padding:18px;
+  margin-bottom:24px;
+}
+
+#staffMessages {
+  height:350px;
+  overflow-y:auto;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+}
+
+.staff-message {
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+  overflow-wrap:anywhere;
+}
+
+.staff-message:last-child {
+  border-bottom:none;
+}
+
+.staff-message-header {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+  margin-bottom:8px;
+}
+
+.staff-username {
+  color:var(--accent);
+  font-weight:bold;
+  cursor:pointer;
+  background:transparent;
+  padding:0;
+  font-size:15px;
+}
+
+.staff-time {
+  color:var(--muted);
+  font-size:12px;
+}
+
+.staff-body {
+  white-space:pre-wrap;
+  line-height:1.5;
+}
+
+.staff-compose {
+  display:flex;
+  gap:10px;
+  margin-top:12px;
+}
+
+#staffInput {
+  flex:1;
+  min-width:0;
+  background:var(--card);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:13px;
+}
+
+#staffStatus {
+  font-size:13px;
+  color:var(--muted);
+}
+
+.staff-private-label {
+  color:var(--accent);
+  font-size:13px;
+  margin-bottom:18px;
+}
+
+</style>
+
+<script>
+
+// BLAXK PRIVATE STAFF CHAT
+
+const publicChatPanel =
+  document.getElementById("chatMessages").closest("section");
+
+let staffChatChannel = null;
+let staffAccess = false;
+let activeChatRoom = "public";
+let staffAccountId = null;
+let staffLoadVersion = 0;
+let staffCheckVersion = 0;
+
+// CREATE CHAT SWITCHER
+
+const chatSwitcher = document.createElement("div");
+
+chatSwitcher.id = "chatSwitcher";
+
+chatSwitcher.classList.add("hidden");
+
+chatSwitcher.innerHTML = `
+  <button
+    id="publicChatButton"
+    class="active-channel"
+    onclick="switchChatRoom('public')">
+    💬 Public Chat
+  </button>
+
+  <button
+    id="staffChatButton"
+    onclick="switchChatRoom('staff')">
+    🛡️ Staff Chat
+  </button>
+`;
+
+publicChatPanel.before(chatSwitcher);
+
+// CREATE STAFF CHAT PANEL
+
+const staffChatPanel = document.createElement("section");
+
+staffChatPanel.id = "staffChatPanel";
+
+staffChatPanel.classList.add("hidden");
+
+staffChatPanel.innerHTML = `
+
+  <h2>🛡️ BLAXK Staff Chat</h2>
+
+  <p class="staff-private-label">
+    Private channel • Owner, Admins and Moderators
+  </p>
+
+  <div id="staffMessages" aria-live="polite">
+    Loading staff messages...
+  </div>
+
+  <p id="staffStatus"></p>
+
+  <div class="staff-compose">
+
+    <input
+      id="staffInput"
+      maxlength="1000"
+      placeholder="Message staff..."
+      autocomplete="off">
+
+    <button
+      id="staffSendButton"
+      class="primary"
+      onclick="sendStaffMessage()">
+      Send
+    </button>
+
+  </div>
+`;
+
+publicChatPanel.after(staffChatPanel);
+
+// REMOVE STAFF ACCESS
+
+function clearStaffAccess() {
+
+  staffAccess = false;
+  staffAccountId = null;
+  staffLoadVersion++;
+
+  activeChatRoom = "public";
+
+  chatSwitcher.classList.add("hidden");
+
+  staffChatPanel.classList.add("hidden");
+
+  publicChatPanel.classList.remove("hidden");
+
+  document.getElementById("staffMessages")
+    .replaceChildren();
+
+  document.getElementById("staffInput")
+    .value = "";
+
+  document.getElementById("staffStatus")
+    .textContent = "";
+
+  document.getElementById("publicChatButton")
+    .classList.add("active-channel");
+
+  document.getElementById("staffChatButton")
+    .classList.remove("active-channel");
+
+  if (staffChatChannel && supabaseClient) {
+
+    supabaseClient.removeChannel(staffChatChannel);
+
+    staffChatChannel = null;
+
+  }
+
+}
+
+// CHECK STAFF PERMISSIONS
+
+async function checkStaffAccess() {
+
+  const version = ++staffCheckVersion;
+
+  if (!currentUser || !supabaseClient) {
+
+    clearStaffAccess();
+
+    return false;
+
+  }
+
+  const userId = currentUser.id;
+
+  if (staffAccountId && staffAccountId !== userId) {
+    clearStaffAccess();
+  }
+
+  try {
+
+    const { data, error } = await supabaseClient
+      .from("blaxk_roles")
+      .select("role")
+      .eq("user_id",userId)
+      .maybeSingle();
+
+    if (
+      version !== staffCheckVersion ||
+      currentUser?.id !== userId
+    ) return false;
+
+    const allowedRoles = [
+      "owner",
+      "admin",
+      "moderator"
+    ];
+
+    if (
+      error ||
+      !data ||
+      !allowedRoles.includes(data.role)
+    ) {
+
+      clearStaffAccess();
+
+      return false;
+
+    }
+
+    staffAccess = true;
+
+    staffAccountId = userId;
+
+    chatSwitcher.classList.remove("hidden");
+
+    return true;
+
+  } catch (error) {
+
+    if (version === staffCheckVersion) {
+      clearStaffAccess();
+    }
+
+    console.error(error);
+
+    return false;
+
+  }
+
+}
+
+// SWITCH CHAT ROOMS
+
+async function switchChatRoom(room) {
+
+  if (room === "staff") {
+
+    const allowed = await checkStaffAccess();
+
+    if (!allowed) return;
+
+    activeChatRoom = "staff";
+
+    publicChatPanel.classList.add("hidden");
+
+    staffChatPanel.classList.remove("hidden");
+
+    document.getElementById("staffChatButton")
+      .classList.add("active-channel");
+
+    document.getElementById("publicChatButton")
+      .classList.remove("active-channel");
+
+    startStaffRealtime();
+
+    await loadStaffMessages();
+
+  } else {
+
+    activeChatRoom = "public";
+
+    staffChatPanel.classList.add("hidden");
+
+    publicChatPanel.classList.remove("hidden");
+
+    document.getElementById("publicChatButton")
+      .classList.add("active-channel");
+
+    document.getElementById("staffChatButton")
+      .classList.remove("active-channel");
+
+    await loadChatMessages();
+
+  }
+
+}
+
+// LOAD STAFF MESSAGES
+
+async function loadStaffMessages() {
+
+  if (
+    !staffAccess ||
+    !currentUser ||
+    currentUser.id !== staffAccountId
+  ) return;
+
+  const version = ++staffLoadVersion;
+
+  const userId = currentUser.id;
+
+  const container =
+    document.getElementById("staffMessages");
+
+  try {
+
+    const { data, error } = await supabaseClient
+      .from("staff_messages")
+      .select(`
+        id,
+        user_id,
+        message,
+        created_at,
+        profiles(username,avatar_url)
+      `)
+      .order("created_at",{ascending:false})
+      .limit(100);
+
+    if (
+      version !== staffLoadVersion ||
+      !staffAccess ||
+      currentUser?.id !== userId
+    ) return;
+
+    if (error) {
+
+      container.textContent =
+        "Staff chat error: " + error.message;
+
+      return;
+
+    }
+
+    if (!data || !data.length) {
+
+      container.textContent =
+        "No staff messages yet.";
+
+      return;
+
+    }
+
+    const rows = [...data].reverse();
+
+    let roles = {};
+
+    if (typeof getBlaxkRoles === "function") {
+
+      roles = await getBlaxkRoles(
+        rows.map(row => row.user_id)
+      );
+
+    }
+
+    if (
+      version !== staffLoadVersion ||
+      !staffAccess ||
+      currentUser?.id !== userId
+    ) return;
+
+    container.replaceChildren();
+
+    rows.forEach(row => {
+
+      const wrapper = document.createElement("div");
+
+      wrapper.className = "staff-message";
+
+      const header = document.createElement("div");
+
+      header.className = "staff-message-header";
+
+      if (typeof createAvatar === "function") {
+
+        header.appendChild(
+          createAvatar(
+            row.profiles,
+            row.user_id,
+            40
+          )
+        );
+
+      }
+
+      const username = document.createElement("button");
+
+      username.className = "staff-username";
+
+      username.textContent =
+        "@" + (row.profiles?.username || "Staff");
+
+      if (row.user_id === currentUser.id) {
+        username.textContent += " (You)";
+      }
+
+      username.onclick = () => {
+
+        if (typeof viewPublicProfile === "function") {
+          viewPublicProfile(row.user_id);
+        }
+
+      };
+
+      header.appendChild(username);
+
+      if (
+        roles[row.user_id] &&
+        typeof createRoleTag === "function"
+      ) {
+
+        header.appendChild(
+          createRoleTag(roles[row.user_id])
+        );
+
+      }
+
+      const time = document.createElement("span");
+
+      time.className = "staff-time";
+
+      time.textContent =
+        new Date(row.created_at).toLocaleString();
+
+      header.appendChild(time);
+
+      const body = document.createElement("div");
+
+      body.className = "staff-body";
+
+      body.textContent = row.message;
+
+      wrapper.append(header,body);
+
+      container.appendChild(wrapper);
+
+    });
+
+    container.scrollTop = container.scrollHeight;
+
+  } catch (error) {
+
+    if (version === staffLoadVersion) {
+
+      container.textContent =
+        "Unable to load staff chat.";
+
+    }
+
+    console.error(error);
+
+  }
+
+}
+
+// SEND STAFF MESSAGES
+
+async function sendStaffMessage() {
+
+  if (!currentUser || !staffAccess) return;
+
+  const input = document.getElementById("staffInput");
+
+  const button =
+    document.getElementById("staffSendButton");
+
+  const status =
+    document.getElementById("staffStatus");
+
+  const message = input.value.trim();
+
+  if (!message || button.disabled) return;
+
+  if (message.length > 1000) {
+
+    status.textContent =
+      "Maximum 1000 characters.";
+
+    return;
+
+  }
+
+  button.disabled = true;
+
+  status.textContent = "Sending...";
+
+  try {
+
+    const allowed = await checkStaffAccess();
+
+    if (!allowed) return;
+
+    const { error } = await supabaseClient
+      .from("staff_messages")
+      .insert({
+        user_id:currentUser.id,
+        message:message
+      });
+
+    if (error) {
+
+      status.textContent =
+        "Message failed: " + error.message;
+
+      return;
+
+    }
+
+    input.value = "";
+
+    status.textContent = "";
+
+    await loadStaffMessages();
+
+  } catch (error) {
+
+    status.textContent =
+      "Connection failed.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+
+}
+
+// LIVE STAFF CHAT
+
+function startStaffRealtime() {
+
+  if (
+    staffChatChannel ||
+    !staffAccess ||
+    !supabaseClient
+  ) return;
+
+  staffChatChannel = supabaseClient
+    .channel("blaxk-private-staff-chat")
+    .on(
+      "postgres_changes",
+      {
+        event:"INSERT",
+        schema:"public",
+        table:"staff_messages"
+      },
+      () => {
+
+        if (
+          staffAccess &&
+          activeChatRoom === "staff"
+        ) {
+
+          loadStaffMessages();
+
+        }
+
+      }
+    )
+    .subscribe(status => {
+
+      if (status === "SUBSCRIBED") {
+
+        loadStaffMessages();
+
+      }
+
+      if (
+        status === "CHANNEL_ERROR" ||
+        status === "TIMED_OUT"
+      ) {
+
+        document.getElementById("staffStatus")
+          .textContent =
+          "Live connection interrupted. Refresh to reconnect.";
+
+      }
+
+    });
+
+}
+
+// ENTER TO SEND
+
+document.getElementById("staffInput")
+  .addEventListener("keydown",event => {
+
+    if (event.key === "Enter") {
+
+      event.preventDefault();
+
+      sendStaffMessage();
+
+    }
+
+  });
+
+// CHECK ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      if (!session) {
+
+        staffCheckVersion++;
+
+        clearStaffAccess();
+
+        return;
+
+      }
+
+      setTimeout(() => {
+        checkStaffAccess();
+      },250);
+
+    }
+  );
+
+}
+
+// RECHECK STAFF PERMISSIONS EVERY 30 SECONDS
+
+setInterval(() => {
+
+  if (currentUser && !document.hidden) {
+    checkStaffAccess();
+  }
+
+},30000);
+
+document.addEventListener("visibilitychange",() => {
+
+  if (!document.hidden) {
+    checkStaffAccess();
+  }
+
+});
+
+// STARTUP
+
+checkStaffAccess();
+
+</script>
 </body>
 </html>
