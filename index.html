@@ -3403,5 +3403,1214 @@ if (supabaseClient) {
 }
 
 </script>
+  <style>
+
+#blaxkSettings {
+  position:fixed;
+  inset:0;
+  z-index:5000;
+  background:var(--bg);
+  color:var(--text);
+  display:none;
+  overflow:hidden;
+}
+
+#blaxkSettings.settings-open {
+  display:flex;
+}
+
+.settings-sidebar {
+  width:260px;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  padding:25px 15px;
+  overflow-y:auto;
+  flex-shrink:0;
+}
+
+.settings-logo {
+  font-size:26px;
+  font-weight:900;
+  color:var(--accent);
+  margin-bottom:30px;
+}
+
+.settings-category {
+  font-size:11px;
+  color:var(--muted);
+  font-weight:bold;
+  letter-spacing:1.5px;
+  margin:24px 10px 10px;
+}
+
+.settings-tab {
+  display:block;
+  width:100%;
+  text-align:left;
+  padding:13px;
+  margin-bottom:5px;
+  background:transparent;
+  color:var(--text);
+  border-radius:9px;
+  font-size:15px;
+  transition:.2s;
+}
+
+.settings-tab:hover {
+  background:var(--card);
+}
+
+.settings-tab.selected {
+  background:var(--accent);
+  color:white;
+}
+
+.settings-content {
+  flex:1;
+  overflow-y:auto;
+  padding:40px;
+  min-width:0;
+}
+
+.settings-inner {
+  max-width:750px;
+  margin:auto;
+}
+
+.settings-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:25px;
+}
+
+.settings-heading h1 {
+  margin:0;
+  font-size:28px;
+}
+
+.settings-close {
+  font-size:20px;
+  border-radius:50%;
+  width:42px;
+  height:42px;
+  padding:0;
+}
+
+.settings-page {
+  display:none;
+}
+
+.settings-page.active {
+  display:block;
+}
+
+.settings-box {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:22px;
+  margin-bottom:18px;
+}
+
+.settings-box h3 {
+  margin-top:0;
+}
+
+.settings-box input:not([type="checkbox"]) {
+  display:block;
+  width:100%;
+  margin:12px 0;
+  padding:13px;
+  background:var(--card);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:9px;
+}
+
+.settings-description {
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.6;
+}
+
+.settings-colors {
+  display:flex;
+  flex-wrap:wrap;
+  gap:15px;
+  margin:20px 0;
+}
+
+.settings-color {
+  width:42px;
+  height:42px;
+  padding:0;
+  border-radius:50%;
+  border:3px solid transparent;
+  transition:.2s;
+}
+
+.settings-color:hover {
+  transform:scale(1.12);
+}
+
+.settings-color.chosen {
+  border-color:var(--text);
+  outline:2px solid var(--border);
+}
+
+.settings-themes {
+  display:flex;
+  flex-wrap:wrap;
+  gap:15px;
+  margin:15px 0;
+}
+
+.theme-preview {
+  flex:1;
+  min-width:120px;
+  height:95px;
+  border-radius:12px;
+  border:2px solid var(--border);
+  font-size:16px;
+  font-weight:bold;
+}
+
+.theme-preview:hover {
+  border-color:var(--accent);
+}
+
+#settingsGear {
+  font-size:20px;
+  padding:8px 12px;
+  background:var(--card);
+  color:var(--text);
+}
+
+#settingsGear:hover {
+  color:var(--accent);
+}
+
+#settingsEmail {
+  overflow-wrap:anywhere;
+}
+
+.settings-danger {
+  background:#a52740;
+  color:white;
+}
+
+.settings-success {
+  color:#38cc75;
+}
+
+.settings-error {
+  color:#ff6060;
+}
+
+body {
+  font-size:var(--blaxk-font-size,16px);
+}
+
+.chat-body,
+.item strong,
+.settings-box p {
+  font-size:var(--blaxk-font-size,16px);
+}
+
+@media(max-width:700px) {
+
+  #blaxkSettings.settings-open {
+    flex-direction:column;
+  }
+
+  .settings-sidebar {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:100%;
+    overflow-x:auto;
+    padding:12px;
+    border-right:none;
+    border-bottom:1px solid var(--border);
+  }
+
+  .settings-logo,
+  .settings-category {
+    display:none;
+  }
+
+  .settings-tab {
+    width:auto;
+    white-space:nowrap;
+    margin:0;
+  }
+
+  .settings-content {
+    padding:18px;
+  }
+
+}
+
+</style>
+
+<!-- BLAXK SETTINGS -->
+
+<div id="blaxkSettings">
+
+  <div class="settings-sidebar">
+
+    <div class="settings-logo">
+      BLAXK
+    </div>
+
+    <div class="settings-category">
+      USER SETTINGS
+    </div>
+
+    <button
+      class="settings-tab selected"
+      data-settings-page="account"
+      onclick="switchSettings('account')">
+      👤 My Account
+    </button>
+
+    <button
+      class="settings-tab"
+      data-settings-page="security"
+      onclick="switchSettings('security')">
+      🔒 Security
+    </button>
+
+    <button
+      class="settings-tab"
+      data-settings-page="privacy"
+      onclick="switchSettings('privacy')">
+      🛡️ Privacy
+    </button>
+
+    <div class="settings-category">
+      APP SETTINGS
+    </div>
+
+    <button
+      class="settings-tab"
+      data-settings-page="appearance"
+      onclick="switchSettings('appearance')">
+      🎨 Appearance
+    </button>
+
+    <button
+      class="settings-tab"
+      data-settings-page="about"
+      onclick="switchSettings('about')">
+      ℹ️ About
+    </button>
+
+    <div class="settings-category">
+      SESSION
+    </div>
+
+    <button
+      class="settings-tab"
+      style="color:#ff6060"
+      onclick="settingsLogout()">
+      🚪 Sign out
+    </button>
+
+  </div>
+
+  <div class="settings-content">
+
+    <div class="settings-inner">
+
+      <div class="settings-heading">
+
+        <h1 id="settingsTitle">
+          My Account
+        </h1>
+
+        <button
+          class="settings-close"
+          aria-label="Close settings"
+          onclick="closeSettings()">
+          ×
+        </button>
+
+      </div>
+
+      <!-- ACCOUNT -->
+
+      <div
+        class="settings-page active"
+        id="settings-account">
+
+        <div class="settings-box">
+
+          <h3>Account Information</h3>
+
+          <p class="settings-description">
+            Email address
+          </p>
+
+          <strong id="settingsEmail">
+            Not signed in
+          </strong>
+
+          <p id="settingsAccountRole"></p>
+
+          <p id="settingsAccountDate"></p>
+
+        </div>
+
+        <div
+          class="settings-box"
+          id="settingsProfileBox">
+
+          <h3>Customize Profile</h3>
+
+          <div id="settingsProfileArea"></div>
+
+          <p
+            id="settingsLoginNotice"
+            class="settings-description">
+            Sign in to customize your profile.
+          </p>
+
+        </div>
+
+      </div>
+
+      <!-- SECURITY -->
+
+      <div
+        class="settings-page"
+        id="settings-security">
+
+        <div class="settings-box">
+
+          <h3>Change Password</h3>
+
+          <p class="settings-description">
+            Choose a strong password you don't use
+            on any other website.
+          </p>
+
+          <input
+            id="settingsNewPassword"
+            type="password"
+            autocomplete="new-password"
+            placeholder="New password">
+
+          <input
+            id="settingsConfirmPassword"
+            type="password"
+            autocomplete="new-password"
+            placeholder="Confirm new password">
+
+          <label>
+            <input
+              type="checkbox"
+              id="settingsShowPassword"
+              onchange="showSettingsPasswords()">
+            Show passwords
+          </label>
+
+          <div class="actions">
+
+            <button
+              class="primary"
+              id="changePasswordButton"
+              onclick="changeBlaxkPassword()">
+              Update password
+            </button>
+
+          </div>
+
+          <p
+            id="settingsPasswordStatus"
+            aria-live="polite">
+          </p>
+
+        </div>
+
+        <div class="settings-box">
+
+          <h3>Device Security</h3>
+
+          <p class="settings-description">
+            Sign out of BLAXK on all devices.
+          </p>
+
+          <button
+            class="settings-danger"
+            onclick="logoutEverywhere()">
+            Sign out everywhere
+          </button>
+
+          <p id="settingsLogoutStatus"></p>
+
+        </div>
+
+      </div>
+
+      <!-- PRIVACY -->
+
+      <div
+        class="settings-page"
+        id="settings-privacy">
+
+        <div class="settings-box">
+
+          <h3>Blocked Users</h3>
+
+          <p class="settings-description">
+            Manage accounts whose messages you've
+            hidden from your chat.
+          </p>
+
+          <button
+            class="primary"
+            onclick="settingsBlockedUsers()">
+            Manage blocked users
+          </button>
+
+        </div>
+
+        <div class="settings-box">
+
+          <h3>Public Information</h3>
+
+          <p class="settings-description">
+            Your username, avatar, role, join date
+            and public chat messages are visible
+            to other visitors.
+          </p>
+
+          <p class="settings-description">
+            Avoid sharing personal information
+            in public chat.
+          </p>
+
+        </div>
+
+      </div>
+
+      <!-- APPEARANCE -->
+
+      <div
+        class="settings-page"
+        id="settings-appearance">
+
+        <div class="settings-box">
+
+          <h3>Theme</h3>
+
+          <div class="settings-themes">
+
+            <button
+              class="theme-preview"
+              style="background:#08080d;color:white"
+              onclick="setBlaxkTheme('dark')">
+              🌙 Dark
+            </button>
+
+            <button
+              class="theme-preview"
+              style="background:#eeeeF5;color:#15151d"
+              onclick="setBlaxkTheme('light')">
+              ☀️ Light
+            </button>
+
+          </div>
+
+        </div>
+
+        <div class="settings-box">
+
+          <h3>Accent Color</h3>
+
+          <div
+            class="settings-colors"
+            id="settingsColors">
+          </div>
+
+          <p class="settings-description">
+            Choose your own color
+          </p>
+
+          <input
+            type="color"
+            id="customAccent"
+            value="#a970ff"
+            style="height:50px;cursor:pointer"
+            oninput="setBlaxkAccent(this.value)">
+
+        </div>
+
+        <div class="settings-box">
+
+          <h3>Font Size</h3>
+
+          <input
+            type="range"
+            id="settingsFontSlider"
+            min="12"
+            max="24"
+            value="16"
+            oninput="setBlaxkFont(this.value)">
+
+          <strong id="fontSizeLabel">
+            16px
+          </strong>
+
+          <p id="fontPreview">
+            This is how your text will look.
+          </p>
+
+        </div>
+
+        <div class="settings-box">
+
+          <h3>Reset Appearance</h3>
+
+          <button onclick="resetBlaxkAppearance()">
+            Restore defaults
+          </button>
+
+        </div>
+
+      </div>
+
+      <!-- ABOUT -->
+
+      <div
+        class="settings-page"
+        id="settings-about">
+
+        <div
+          class="settings-box"
+          style="text-align:center">
+
+          <h1 style="
+            color:var(--accent);
+            font-size:45px;
+            font-weight:900;
+          ">
+            BLAXK
+          </h1>
+
+          <p>Your websites. Your browser.</p>
+
+          <p class="settings-description">
+            Created by ThegoatJax
+          </p>
+
+          <p class="settings-description">
+            Powered by Supabase
+          </p>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+
+// CREATE SETTINGS BUTTON
+
+const settingsGear = document.createElement("button");
+
+settingsGear.id = "settingsGear";
+settingsGear.textContent = "⚙";
+settingsGear.title = "Settings";
+settingsGear.setAttribute("aria-label","Settings");
+
+settingsGear.onclick = openSettings;
+
+document.getElementById("clock").after(settingsGear);
+
+// OPEN SETTINGS
+
+function openSettings() {
+
+  document.getElementById("blaxkSettings")
+    .classList.add("settings-open");
+
+  document.body.style.overflow = "hidden";
+
+  switchSettings("account");
+
+  refreshSettingsAccount();
+
+}
+
+// CLOSE SETTINGS
+
+function closeSettings() {
+
+  document.getElementById("blaxkSettings")
+    .classList.remove("settings-open");
+
+  document.body.style.overflow = "";
+
+  clearSettingsPasswords();
+
+  settingsGear.focus();
+
+}
+
+// SWITCH SETTINGS PAGES
+
+function switchSettings(page) {
+
+  const titles = {
+    account:"My Account",
+    security:"Security",
+    privacy:"Privacy",
+    appearance:"Appearance",
+    about:"About BLAXK"
+  };
+
+  document.querySelectorAll(".settings-page")
+    .forEach(element => {
+      element.classList.remove("active");
+    });
+
+  document.getElementById("settings-" + page)
+    .classList.add("active");
+
+  document.querySelectorAll(".settings-tab")
+    .forEach(button => {
+
+      button.classList.toggle(
+        "selected",
+        button.dataset.settingsPage === page
+      );
+
+    });
+
+  document.getElementById("settingsTitle")
+    .textContent = titles[page];
+
+  document.querySelector(".settings-content")
+    .scrollTop = 0;
+
+  if (page !== "security") {
+    clearSettingsPasswords();
+  }
+
+}
+
+// MOVE EXISTING PROFILE EDITORS INTO SETTINGS
+
+const profileSettingsArea =
+  document.getElementById("settingsProfileArea");
+
+const existingUsernameInput =
+  document.getElementById("usernameInput");
+
+if (existingUsernameInput) {
+
+  const existingProfile =
+    existingUsernameInput.parentElement;
+
+  profileSettingsArea.appendChild(existingProfile);
+
+}
+
+const existingAvatarPanel =
+  document.querySelector(".avatar-upload");
+
+if (existingAvatarPanel) {
+
+  profileSettingsArea.appendChild(
+    existingAvatarPanel
+  );
+
+}
+
+// ACCOUNT INFORMATION
+
+async function refreshSettingsAccount() {
+
+  const email =
+    document.getElementById("settingsEmail");
+
+  const role =
+    document.getElementById("settingsAccountRole");
+
+  const date =
+    document.getElementById("settingsAccountDate");
+
+  const notice =
+    document.getElementById("settingsLoginNotice");
+
+  role.replaceChildren();
+  date.textContent = "";
+
+  if (!currentUser) {
+
+    email.textContent = "Not signed in";
+
+    notice.style.display = "block";
+
+    profileSettingsArea.style.display = "none";
+
+    return;
+
+  }
+
+  const accountId = currentUser.id;
+
+  email.textContent = currentUser.email;
+
+  notice.style.display = "none";
+
+  profileSettingsArea.style.display = "block";
+
+  if (currentUser.created_at) {
+
+    date.textContent =
+      "Member since " +
+      new Date(currentUser.created_at)
+        .toLocaleDateString();
+
+  }
+
+  if (
+    typeof getBlaxkRoles === "function" &&
+    typeof createRoleTag === "function"
+  ) {
+
+    const roles = await getBlaxkRoles([accountId]);
+
+    if (currentUser?.id !== accountId) return;
+
+    if (roles[accountId]) {
+
+      role.replaceChildren(
+        createRoleTag(roles[accountId])
+      );
+
+    }
+
+  }
+
+  if (typeof loadUsername === "function") {
+    await loadUsername();
+  }
+
+}
+
+// PASSWORD VISIBILITY
+
+function showSettingsPasswords() {
+
+  const visible =
+    document.getElementById("settingsShowPassword")
+      .checked;
+
+  document.getElementById("settingsNewPassword")
+    .type = visible ? "text" : "password";
+
+  document.getElementById("settingsConfirmPassword")
+    .type = visible ? "text" : "password";
+
+}
+
+function clearSettingsPasswords() {
+
+  document.getElementById("settingsNewPassword")
+    .value = "";
+
+  document.getElementById("settingsConfirmPassword")
+    .value = "";
+
+  document.getElementById("settingsShowPassword")
+    .checked = false;
+
+  showSettingsPasswords();
+
+}
+
+// CHANGE PASSWORD
+
+async function changeBlaxkPassword() {
+
+  const status =
+    document.getElementById("settingsPasswordStatus");
+
+  const button =
+    document.getElementById("changePasswordButton");
+
+  if (!currentUser || !supabaseClient) {
+
+    status.textContent = "Sign in first.";
+    return;
+
+  }
+
+  const password =
+    document.getElementById("settingsNewPassword")
+      .value;
+
+  const confirmation =
+    document.getElementById("settingsConfirmPassword")
+      .value;
+
+  status.className = "settings-error";
+
+  if (password.length < 12) {
+
+    status.textContent =
+      "Use at least 12 characters.";
+
+    return;
+
+  }
+
+  if (password !== confirmation) {
+
+    status.textContent =
+      "Passwords do not match.";
+
+    return;
+
+  }
+
+  button.disabled = true;
+
+  status.textContent = "Updating password...";
+
+  try {
+
+    const { error } =
+      await supabaseClient.auth.updateUser({
+        password:password
+      });
+
+    if (error) throw error;
+
+    clearSettingsPasswords();
+
+    status.className = "settings-success";
+
+    status.textContent =
+      "Password updated successfully.";
+
+  } catch (error) {
+
+    status.className = "settings-error";
+
+    status.textContent = error.message;
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+
+}
+
+// SIGN OUT CURRENT DEVICE
+
+async function settingsLogout() {
+
+  if (!currentUser) {
+    closeSettings();
+    return;
+  }
+
+  if (!confirm("Sign out of this device?")) return;
+
+  const { error } = await supabaseClient.auth.signOut({
+    scope:"local"
+  });
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  closeSettings();
+
+}
+
+// SIGN OUT EVERYWHERE
+
+async function logoutEverywhere() {
+
+  const status =
+    document.getElementById("settingsLogoutStatus");
+
+  if (!currentUser) {
+
+    status.textContent = "Sign in first.";
+
+    return;
+
+  }
+
+  if (!confirm(
+    "Sign out of BLAXK on every device?"
+  )) return;
+
+  const { error } = await supabaseClient.auth.signOut({
+    scope:"global"
+  });
+
+  if (error) {
+
+    status.textContent = error.message;
+    return;
+
+  }
+
+  closeSettings();
+
+  alert("Signed out of all sessions.");
+
+}
+
+// BLOCKED USERS
+
+function settingsBlockedUsers() {
+
+  if (!currentUser) {
+
+    alert("Sign in first.");
+    return;
+
+  }
+
+  manageBlockedUsers();
+
+}
+
+// APPEARANCE STORAGE
+
+function saveAppearanceSetting(key,value) {
+
+  try {
+    localStorage.setItem(key,value);
+  } catch {
+    console.warn("Appearance could not be saved.");
+  }
+
+}
+
+function readAppearanceSetting(key,fallback) {
+
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+
+}
+
+// THEMES
+
+function setBlaxkTheme(theme) {
+
+  document.body.classList.toggle(
+    "light",
+    theme === "light"
+  );
+
+  saveAppearanceSetting("blaxkTheme",theme);
+
+}
+
+// ACCENT COLORS
+
+const blaxkAccentColors = [
+  "#a970ff",
+  "#dc2626",
+  "#db2777",
+  "#2563eb",
+  "#15803d",
+  "#b45309",
+  "#c2410c",
+  "#0891b2",
+  "#7c3aed",
+  "#64748b"
+];
+
+const colorContainer =
+  document.getElementById("settingsColors");
+
+blaxkAccentColors.forEach(color => {
+
+  const button = document.createElement("button");
+
+  button.className = "settings-color";
+
+  button.style.background = color;
+
+  button.dataset.color = color;
+
+  button.title = color;
+
+  button.setAttribute(
+    "aria-label",
+    "Choose accent " + color
+  );
+
+  button.onclick = () => setBlaxkAccent(color);
+
+  colorContainer.appendChild(button);
+
+});
+
+function setBlaxkAccent(color) {
+
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+
+  document.body.style.setProperty(
+    "--accent",
+    color
+  );
+
+  document.getElementById("customAccent")
+    .value = color;
+
+  document.querySelectorAll(".settings-color")
+    .forEach(button => {
+
+      button.classList.toggle(
+        "chosen",
+        button.dataset.color === color
+      );
+
+    });
+
+  saveAppearanceSetting("blaxkAccent",color);
+
+}
+
+// FONT SIZE
+
+function setBlaxkFont(size) {
+
+  let value = Number(size);
+
+  if (!Number.isFinite(value)) value = 16;
+
+  value = Math.max(12,Math.min(24,value));
+
+  document.documentElement.style.setProperty(
+    "--blaxk-font-size",
+    value + "px"
+  );
+
+  document.getElementById("fontSizeLabel")
+    .textContent = value + "px";
+
+  document.getElementById("settingsFontSlider")
+    .value = value;
+
+  saveAppearanceSetting(
+    "blaxkFontSize",
+    String(value)
+  );
+
+}
+
+// RESET APPEARANCE
+
+function resetBlaxkAppearance() {
+
+  setBlaxkTheme("dark");
+
+  setBlaxkAccent("#a970ff");
+
+  setBlaxkFont(16);
+
+}
+
+// RESTORE SETTINGS
+
+setBlaxkTheme(
+  readAppearanceSetting("blaxkTheme","dark")
+);
+
+setBlaxkAccent(
+  readAppearanceSetting("blaxkAccent","#a970ff")
+);
+
+setBlaxkFont(
+  readAppearanceSetting("blaxkFontSize","16")
+);
+
+// ESCAPE TO CLOSE SETTINGS
+
+document.addEventListener("keydown",event => {
+
+  if (
+    event.key === "Escape" &&
+    document.getElementById("blaxkSettings")
+      .classList.contains("settings-open") &&
+    !document.querySelector("dialog[open]")
+  ) {
+
+    closeSettings();
+
+  }
+
+});
+
+// REFRESH AFTER ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      setTimeout(() => {
+
+        if (event === "SIGNED_OUT") {
+
+          clearSettingsPasswords();
+
+          document.getElementById("settingsEmail")
+            .textContent = "Not signed in";
+
+          document.getElementById("settingsAccountRole")
+            .replaceChildren();
+
+          document.getElementById("settingsAccountDate")
+            .textContent = "";
+
+          document.getElementById("settingsPasswordStatus")
+            .textContent = "";
+
+          profileSettingsArea.style.display = "none";
+
+          closeSettings();
+
+        } else if (
+          document.getElementById("blaxkSettings")
+            .classList.contains("settings-open")
+        ) {
+
+          refreshSettingsAccount();
+
+        }
+
+      },150);
+
+    }
+  );
+
+}
+
+</script>
 </body>
 </html>
