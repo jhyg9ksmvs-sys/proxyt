@@ -4990,13 +4990,15 @@ async function loadStaffMessages() {
   try {
 
     const { data, error } = await supabaseClient
-      .from("staff_messages")
-      .select(`
-        id,
-        user_id,
-        message,
-        created_at,
-        profiles(username,avatar_url)
+   .from("staff_messages")
+.select(`
+  id,
+  user_id,
+  message,
+  created_at,
+  onyx_report_id,
+  profiles(username,avatar_url)
+`)
       `)
       .order("created_at",{ascending:false})
       .limit(100);
@@ -5050,7 +5052,130 @@ async function loadStaffMessages() {
       const wrapper = document.createElement("div");
 
       wrapper.className = "staff-message";
+// ONYX AI MODERATOR MESSAGES
 
+if (
+  row.user_id === null &&
+  row.onyx_report_id != null
+) {
+
+  wrapper.style.background = "#071e28";
+
+  wrapper.style.border = "1px solid #00d9ff";
+
+  wrapper.style.borderLeft = "4px solid #00d9ff";
+
+  wrapper.style.borderRadius = "12px";
+
+  wrapper.style.padding = "16px";
+
+  wrapper.style.marginBottom = "12px";
+
+  wrapper.style.boxShadow =
+    "0 0 12px rgba(0,217,255,.12)";
+
+  const onyxHeader = document.createElement("div");
+
+  onyxHeader.style.display = "flex";
+  onyxHeader.style.alignItems = "center";
+  onyxHeader.style.gap = "10px";
+  onyxHeader.style.flexWrap = "wrap";
+  onyxHeader.style.marginBottom = "12px";
+
+  // ROBOT AVATAR
+
+  const robot = document.createElement("div");
+
+  robot.textContent = "🤖";
+
+  robot.style.width = "46px";
+  robot.style.height = "46px";
+  robot.style.borderRadius = "50%";
+  robot.style.background = "#073849";
+  robot.style.border = "2px solid #00d9ff";
+  robot.style.display = "flex";
+  robot.style.alignItems = "center";
+  robot.style.justifyContent = "center";
+  robot.style.fontSize = "25px";
+
+  // ONYX NAME
+
+  const botName = document.createElement("strong");
+
+  botName.textContent = "ONYX";
+
+  botName.style.color = "#00e5ff";
+  botName.style.fontSize = "17px";
+  botName.style.fontWeight = "900";
+
+  // AI MOD TAG
+
+  const botTag = document.createElement("span");
+
+  botTag.textContent = "AI MOD";
+
+  botTag.style.color = "#00e5ff";
+  botTag.style.background = "#063747";
+  botTag.style.border = "1px solid #00d9ff";
+  botTag.style.padding = "4px 8px";
+  botTag.style.borderRadius = "6px";
+  botTag.style.fontSize = "11px";
+  botTag.style.fontWeight = "900";
+
+  // TIMESTAMP
+
+  const botTime = document.createElement("span");
+
+  botTime.textContent =
+    new Date(row.created_at).toLocaleString();
+
+  botTime.style.color = "#96aeb8";
+  botTime.style.fontSize = "12px";
+
+  onyxHeader.append(
+    robot,
+    botName,
+    botTag,
+    botTime
+  );
+
+  // NOTIFICATION MESSAGE
+
+  const botMessage = document.createElement("div");
+
+  botMessage.textContent = row.message;
+
+  botMessage.style.whiteSpace = "pre-wrap";
+  botMessage.style.lineHeight = "1.8";
+  botMessage.style.color = "#e3faff";
+  botMessage.style.fontSize = "15px";
+
+  // OPEN MODERATION DASHBOARD
+
+  const reviewButton = document.createElement("button");
+
+  reviewButton.textContent = "🛡️ View Reports";
+
+  reviewButton.style.background = "#00d9ff";
+  reviewButton.style.color = "#00151c";
+  reviewButton.style.fontWeight = "bold";
+  reviewButton.style.marginTop = "14px";
+
+  reviewButton.onclick = () => {
+    openModeratorDashboard();
+  };
+
+  wrapper.append(
+    onyxHeader,
+    botMessage,
+    reviewButton
+  );
+
+  container.appendChild(wrapper);
+
+  return;
+
+}
       const header = document.createElement("div");
 
       header.className = "staff-message-header";
