@@ -5319,5 +5319,184 @@ document.addEventListener("visibilitychange",() => {
 checkStaffAccess();
 
 </script>
+  <style>
+
+.message-expiration {
+  font-size:11px;
+  color:var(--muted);
+  margin-top:6px;
+}
+
+.message-expiring {
+  color:#ff6060;
+}
+
+.public-timer-notice {
+  color:var(--accent);
+  font-size:13px;
+  margin-bottom:12px;
+}
+
+</style>
+
+<script>
+
+// BLAXK DISAPPEARING PUBLIC MESSAGES
+
+const publicMessageLifetime = 5 * 60 * 1000;
+
+const originalTimedRenderer = renderChatMessages;
+
+// ADD TIMER NOTICE
+
+const timerNotice = document.createElement("div");
+
+timerNotice.className = "public-timer-notice";
+
+timerNotice.textContent =
+  "⏱ Public messages disappear after 5 minutes.";
+
+document.getElementById("chatMessages")
+  .before(timerNotice);
+
+// ADD EXPIRATION TIMES
+
+renderChatMessages = function(rows) {
+
+  const now = Date.now();
+
+  const visibleRows = (rows || []).filter(row => {
+
+    const created = new Date(row.created_at).getTime();
+
+    return created + publicMessageLifetime > now;
+
+  });
+
+  originalTimedRenderer(visibleRows);
+
+  const messages = document.querySelectorAll(
+    "#chatMessages .chat-message"
+  );
+
+  messages.forEach((message,index) => {
+
+    const row = visibleRows[index];
+
+    if (!row) return;
+
+    const created =
+      new Date(row.created_at).getTime();
+
+    const expires =
+      created + publicMessageLifetime;
+
+    message.dataset.expires = expires;
+
+    const countdown =
+      document.createElement("div");
+
+    countdown.className = "message-expiration";
+
+    message.appendChild(countdown);
+
+  });
+
+  updatePublicTimers();
+
+};
+
+// UPDATE COUNTDOWNS
+
+function updatePublicTimers() {
+
+  const now = Date.now();
+
+  const container =
+    document.getElementById("chatMessages");
+
+  const messages = container.querySelectorAll(
+    ".chat-message[data-expires]"
+  );
+
+  let removed = false;
+
+  messages.forEach(message => {
+
+    const expires = Number(message.dataset.expires);
+
+    const remaining = expires - now;
+
+    if (remaining <= 0) {
+
+      message.remove();
+
+      removed = true;
+
+      return;
+
+    }
+
+    const seconds = Math.ceil(remaining / 1000);
+
+    const minutes = Math.floor(seconds / 60);
+
+    const leftover = String(seconds % 60)
+      .padStart(2,"0");
+
+    const countdown = message.querySelector(
+      ".message-expiration"
+    );
+
+    if (!countdown) return;
+
+    countdown.textContent =
+      "⏱ Disappears in " +
+      minutes + ":" + leftover;
+
+    countdown.classList.toggle(
+      "message-expiring",
+      seconds <= 30
+    );
+
+  });
+
+  if (
+    removed &&
+    !container.querySelector(".chat-message")
+  ) {
+
+    container.textContent =
+      "No messages yet. Start the conversation.";
+
+  }
+
+}
+
+// UPDATE EVERY SECOND
+
+setInterval(updatePublicTimers,1000);
+
+// UPDATE AFTER RETURNING TO BLAXK
+
+document.addEventListener("visibilitychange",() => {
+
+  if (!document.hidden) {
+
+    updatePublicTimers();
+
+    loadChatMessages();
+
+  }
+
+});
+
+// INITIAL LOAD
+
+if (supabaseClient) {
+  loadChatMessages();
+}
+
+</script>
 </body>
 </html>
