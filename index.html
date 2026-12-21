@@ -7710,5 +7710,529 @@ document.addEventListener("visibilitychange",() => {
 setTimeout(checkBlaxkBan,1200);
 
 </script>
+  <style>
+#permanentBanScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: #08080d;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: auto;
+}
+
+#permanentBanScreen[hidden] {
+  display: none !important;
+}
+
+.permanent-ban-panel {
+  background: #151521;
+  border: 1px solid #ff4545;
+  border-radius: 20px;
+  padding: 30px;
+  width: min(480px, 100%);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.permanent-ban-panel h1 {
+  color: #ff4545;
+  font-size: 28px;
+}
+
+.permanent-ban-panel textarea {
+  width: 100%;
+  background: #202030;
+  color: white;
+  padding: 12px;
+  border: 1px solid #44445a;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.permanent-ban-panel button {
+  margin: 5px;
+}
+
+body.site-banned > :not(#permanentBanScreen) {
+  display: none !important;
+}
+</style>
+
+<div id="permanentBanScreen" hidden>
+
+  <div class="permanent-ban-panel">
+
+    <h2 style="color:#a970ff">BLAXK</h2>
+
+    <h1>Permanently Banned</h1>
+
+    <p>
+      Your account has been permanently
+      restricted from BLAXK.
+    </p>
+
+    <hr>
+
+    <p id="siteBanReason"></p>
+    <p id="siteBanModerator"></p>
+    <p id="siteBanDate"></p>
+
+    <p>Expiration: Never</p>
+
+    <hr>
+
+    <div id="siteAppealSection">
+
+      <button
+        class="primary"
+        id="siteAppealButton"
+        onclick="openSiteAppeal()">
+        Appeal Ban
+      </button>
+
+      <div id="siteAppealForm" hidden>
+
+        <p>Explain why your ban should be reviewed.</p>
+
+        <textarea
+          id="siteAppealText"
+          rows="5"
+          maxlength="500"
+          placeholder="Enter your appeal..."
+        ></textarea>
+
+        <p>
+          You may submit one appeal per ban.
+          Do not include personal information.
+        </p>
+
+        <button
+          class="primary"
+          id="submitSiteAppeal"
+          onclick="submitSiteBanAppeal()">
+          Submit Appeal
+        </button>
+
+      </div>
+
+    </div>
+
+    <p id="siteAppealStatus"></p>
+
+    <button onclick="checkPermanentSiteBan()">
+      Check Again
+    </button>
+
+    <button onclick="siteBanSignOut()">
+      Sign Out
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+let permanentSiteBan = null;
+let siteBanVersion = 0;
+let siteAppealBusy = false;
+
+function clearPermanentSiteBan() {
+  permanentSiteBan = null;
+
+  document.body.classList.remove("site-banned");
+
+  document.getElementById(
+    "permanentBanScreen"
+  ).hidden = true;
+
+  document.getElementById(
+    "siteAppealForm"
+  ).hidden = true;
+
+  document.getElementById(
+    "siteAppealText"
+  ).value = "";
+
+  document.getElementById(
+    "siteAppealStatus"
+  ).textContent = "";
+}
+
+async function checkPermanentSiteBan() {
+
+  const version = ++siteBanVersion;
+
+  if (!currentUser || !supabaseClient) {
+    clearPermanentSiteBan();
+    return;
+  }
+
+  const userId = currentUser.id;
+
+  try {
+
+    const { data, error } = await supabaseClient
+      .rpc("blaxk_active_bans", {
+        staff_view: false
+      });
+
+    if (error) throw error;
+
+    if (
+      version !== siteBanVersion ||
+      currentUser?.id !== userId
+    ) return;
+
+    const ban = (data || []).find(
+      item =>
+        item.ban_type === "account" &&
+        item.permanent === true
+    );
+
+    if (!ban) {
+      clearPermanentSiteBan();
+      return;
+    }
+
+    const changed =
+      permanentSiteBan?.ban_id !== ban.ban_id;
+
+    permanentSiteBan = ban;
+
+    document.querySelectorAll(
+      "dialog[open]"
+    ).forEach(dialog => dialog.close());
+
+    document.body.classList.add("site-banned");
+
+    document.getElementById(
+      "permanentBanScreen"
+    ).hidden = false;
+
+    document.getElementById(
+      "siteBanReason"
+    ).textContent =
+      "Reason: " + ban.reason;
+
+    document.getElementById(
+      "siteBanModerator"
+    ).textContent =
+      "Banned by: @" +
+      (ban.moderator_name || "Staff") +
+      " (" +
+      (ban.moderator_role || "Staff") +
+      ")";
+
+    document.getElementById(
+      "siteBanDate"
+    ).textContent =
+      "Date banned: " +
+      new Date(ban.banned_at).toLocaleString();
+
+    if (browser) {
+      browser.src = "about:blank";
+    }
+
+    if (changed) {
+      document.getElementById(
+        "siteAppealForm"
+      ).hidden = true;
+
+      document.getElementById(
+        "siteAppealText"
+      ).value = "";
+    }
+
+    if (!siteAppealBusy) {
+      await checkSiteAppealStatus();
+    }
+
+  } catch (error) {
+    console.error(
+      "Site restriction check failed:",
+      error.message
+    );
+  }
+}
+
+async function checkSiteAppealStatus() {
+
+  if (!permanentSiteBan) return;
+
+  const banId = permanentSiteBan.ban_id;
+
+  const { data, error } = await supabaseClient
+    .rpc("blaxk_site_appeal", {
+      entry_id: banId,
+      appeal_text: null
+    });
+
+  if (permanentSiteBan?.ban_id !== banId) return;
+
+  const status = document.getElementById(
+    "siteAppealStatus"
+  );
+
+  const button = document.getElementById(
+    "siteAppealButton"
+  );
+
+  const form = document.getElementById(
+    "siteAppealForm"
+  );
+
+  if (error) {
+    status.textContent =
+      "Unable to check appeal status.";
+    return;
+  }
+
+  if (data === "pending") {
+    button.hidden = true;
+    form.hidden = true;
+
+    status.textContent =
+      "Your appeal is awaiting owner review.";
+
+  } else if (data === "declined") {
+    button.hidden = true;
+    form.hidden = true;
+
+    status.textContent =
+      "Your appeal was declined.";
+
+  } else {
+    button.hidden = !form.hidden;
+    status.textContent = "";
+  }
+}
+
+function openSiteAppeal() {
+  document.getElementById(
+    "siteAppealForm"
+  ).hidden = false;
+
+  document.getElementById(
+    "siteAppealButton"
+  ).hidden = true;
+}
+
+async function submitSiteBanAppeal() {
+
+  if (!permanentSiteBan || siteAppealBusy) return;
+
+  const text = document.getElementById(
+    "siteAppealText"
+  ).value.trim();
+
+  if (text.length < 10 || text.length > 500) {
+    alert("Enter between 10 and 500 characters.");
+    return;
+  }
+
+  if (!confirm(
+    "You only get one appeal. Submit it now?"
+  )) return;
+
+  siteAppealBusy = true;
+
+  const button = document.getElementById(
+    "submitSiteAppeal"
+  );
+
+  button.disabled = true;
+
+  try {
+
+    const { error } = await supabaseClient
+      .rpc("blaxk_site_appeal", {
+        entry_id: permanentSiteBan.ban_id,
+        appeal_text: text
+      });
+
+    if (error) throw error;
+
+    await checkSiteAppealStatus();
+
+  } catch (error) {
+    alert("Appeal failed: " + error.message);
+  } finally {
+    button.disabled = false;
+    siteAppealBusy = false;
+  }
+}
+
+async function siteBanSignOut() {
+
+  const { error } = await supabaseClient.auth
+    .signOut({ scope: "local" });
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  location.reload();
+}
+
+// OWNER APPEAL REVIEW
+
+const siteAppealsButton =
+  document.createElement("button");
+
+siteAppealsButton.textContent = "Ban Appeals";
+
+siteAppealsButton.className = "primary";
+
+siteAppealsButton.hidden = true;
+
+document.querySelector(
+  "#moderatorDashboard .mod-tabs"
+)?.appendChild(siteAppealsButton);
+
+async function checkAppealOwner() {
+
+  siteAppealsButton.hidden = true;
+
+  if (!currentUser || !supabaseClient) return;
+
+  const userId = currentUser.id;
+
+  const { data, error } = await supabaseClient
+    .from("blaxk_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (
+    !error &&
+    currentUser?.id === userId &&
+    data?.role === "owner"
+  ) {
+    siteAppealsButton.hidden = false;
+  }
+}
+
+siteAppealsButton.onclick = async () => {
+
+  const { data, error } = await supabaseClient
+    .rpc("blaxk_owner_appeals");
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  const pending = (data || []).filter(
+    appeal => !appeal.declined
+  );
+
+  if (!pending.length) {
+    alert("No pending ban appeals.");
+    return;
+  }
+
+  const { data: bans, error: banError } =
+    await supabaseClient.rpc(
+      "blaxk_active_bans",
+      { staff_view: true }
+    );
+
+  if (banError) {
+    alert(banError.message);
+    return;
+  }
+
+  for (const appeal of pending) {
+
+    const ban = bans.find(
+      item =>
+        item.ban_type === "account" &&
+        item.ban_id === appeal.entry_id
+    );
+
+    if (!ban) continue;
+
+    const decision = prompt(
+      "BAN APPEAL\n\n" +
+      "Username: @" + ban.username +
+      "\nReason: " + ban.reason +
+      "\n\nAppeal:\n" + appeal.appeal_text +
+      "\n\nType APPROVE or DECLINE." +
+      "\nCancel to skip."
+    );
+
+    if (decision === "APPROVE") {
+
+      const reason = prompt(
+        "Enter your unban reason:"
+      );
+
+      if (!reason || reason.trim().length < 5) {
+        continue;
+      }
+
+      const { error } = await supabaseClient
+        .rpc("blaxk_lift_restriction", {
+          kind: "account",
+          entry_id: appeal.entry_id,
+          explanation: reason.trim()
+        });
+
+      alert(
+        error ? error.message : "Appeal approved."
+      );
+
+    } else if (decision === "DECLINE") {
+
+      if (!confirm("Decline this appeal?")) continue;
+
+      const { error } = await supabaseClient
+        .rpc("blaxk_decline_appeal", {
+          entry_id: appeal.entry_id
+        });
+
+      alert(
+        error ? error.message : "Appeal declined."
+      );
+    }
+  }
+};
+
+// ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(() => {
+
+    setTimeout(() => {
+      checkPermanentSiteBan();
+      checkAppealOwner();
+    }, 500);
+
+  });
+
+}
+
+// AUTOMATIC CHECKS
+
+setInterval(() => {
+
+  if (!document.hidden) {
+    checkPermanentSiteBan();
+  }
+
+}, 15000);
+
+setTimeout(() => {
+  checkPermanentSiteBan();
+  checkAppealOwner();
+}, 1200);
+
+</script>
 </body>
 </html>
