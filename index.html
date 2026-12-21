@@ -1292,7 +1292,7 @@ async function loadChatMessages() {
 
     const { data,error } = await supabaseClient
       .from("chat_messages")
-      .select("id,message,created_at,user_id,profiles(username)")
+     .select("id,message,created_at,user_id,profiles(username,avatar_url,created_at)")
       .order("created_at",{ ascending:false })
       .limit(50);
 
@@ -2051,6 +2051,586 @@ document.getElementById("usernameInput")
       saveUsername();
     }
   });
+
+</script>
+  <style>
+.blaxk-avatar {
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  object-fit:cover;
+  background:var(--accent);
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  font-weight:bold;
+  color:white;
+  border:2px solid var(--border);
+  flex-shrink:0;
+}
+
+.blaxk-avatar:hover {
+  border-color:var(--accent);
+}
+
+.profile-link {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:transparent;
+  color:var(--accent);
+  font-weight:bold;
+  padding:3px;
+  font-size:15px;
+}
+
+.profile-link:hover {
+  text-decoration:underline;
+}
+
+.avatar-upload {
+  padding:15px;
+  margin-top:15px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--panel);
+}
+
+.avatar-upload input {
+  width:100%;
+  margin:10px 0;
+}
+
+#publicProfileModal {
+  width:min(420px,92%);
+  text-align:center;
+  border-radius:18px;
+  padding:24px;
+  background:var(--panel);
+  color:var(--text);
+  border:1px solid var(--border);
+}
+
+#publicProfileModal::backdrop {
+  background:rgba(0,0,0,.8);
+}
+
+#publicAvatar {
+  display:flex;
+  justify-content:center;
+  margin-bottom:15px;
+}
+
+#publicUsername {
+  color:var(--accent);
+  overflow-wrap:anywhere;
+}
+
+#publicJoined {
+  color:var(--muted);
+}
+
+#avatarPreview {
+  display:flex;
+  justify-content:center;
+  margin:12px 0;
+}
+</style>
+
+<dialog id="publicProfileModal">
+
+  <div id="publicAvatar"></div>
+
+  <h2 id="publicUsername">Loading...</h2>
+
+  <p id="publicJoined"></p>
+
+  <div id="publicProfileActions"></div>
+
+  <button onclick="
+    document.getElementById('publicProfileModal').close()
+  ">
+    Close
+  </button>
+
+</dialog>
+
+<script>
+
+// BLAXK PROFILE PICTURE SYSTEM
+
+const avatarBucket = "blaxk-avatars";
+
+const avatarPanel = document.createElement("div");
+
+avatarPanel.className = "avatar-upload";
+
+avatarPanel.innerHTML = `
+  <h3>Profile Picture</h3>
+
+  <div id="avatarPreview"></div>
+
+  <input
+    type="file"
+    id="avatarFile"
+    accept="image/png,image/jpeg,image/webp"
+  >
+
+  <p class="muted">
+    JPG, PNG or WEBP. Maximum 5 MB.
+    Your avatar will be public.
+  </p>
+
+  <button
+    class="primary"
+    id="avatarUploadButton"
+    onclick="uploadAvatar()">
+    Upload picture
+  </button>
+
+  <p id="avatarStatus"></p>
+`;
+
+document.getElementById("signedIn")
+  .appendChild(avatarPanel);
+
+// CREATE AVATARS
+
+function createAvatar(profile, userId, size = 42) {
+
+  const avatar = document.createElement("div");
+
+  avatar.className = "blaxk-avatar";
+
+  avatar.style.width = size + "px";
+  avatar.style.height = size + "px";
+  avatar.style.fontSize = Math.round(size * 0.4) + "px";
+  avatar.style.overflow = "hidden";
+
+  const initial =
+    (profile?.username || "?")
+      .charAt(0)
+      .toUpperCase();
+
+  avatar.textContent = initial;
+
+  const path = profile?.avatar_url;
+
+  if (
+    !path ||
+    !userId ||
+    !path.startsWith(userId + "/avatar.jpg?v=")
+  ) {
+    return avatar;
+  }
+
+  const version = path.split("?v=")[1];
+
+  if (!/^\d+$/.test(version)) return avatar;
+
+  const publicData = supabaseClient.storage
+    .from(avatarBucket)
+    .getPublicUrl(userId + "/avatar.jpg");
+
+  const image = document.createElement("img");
+
+  image.alt = "Profile picture";
+  image.style.width = "100%";
+  image.style.height = "100%";
+  image.style.objectFit = "cover";
+
+  image.onload = () => {
+    avatar.replaceChildren(image);
+  };
+
+  image.onerror = () => {
+    avatar.textContent = initial;
+  };
+
+  image.src =
+    publicData.data.publicUrl + "?v=" + version;
+
+  return avatar;
+}
+
+// RESIZE AND CROP IMAGE
+
+async function prepareAvatar(file) {
+
+  const bitmap = await createImageBitmap(file);
+
+  const canvas = document.createElement("canvas");
+
+  canvas.width = 256;
+  canvas.height = 256;
+
+  const ctx = canvas.getContext("2d");
+
+  const size = Math.min(bitmap.width,bitmap.height);
+
+  const x = (bitmap.width - size) / 2;
+  const y = (bitmap.height - size) / 2;
+
+  ctx.fillStyle = "#191925";
+  ctx.fillRect(0,0,256,256);
+
+  ctx.drawImage(
+    bitmap,
+    x,y,size,size,
+    0,0,256,256
+  );
+
+  bitmap.close();
+
+  return new Promise((resolve,reject) => {
+
+    canvas.toBlob(blob => {
+
+      if (!blob) {
+        reject(new Error("Image processing failed."));
+        return;
+      }
+
+      resolve(blob);
+
+    },"image/jpeg",0.88);
+
+  });
+}
+
+// UPLOAD PROFILE PICTURE
+
+async function uploadAvatar() {
+
+  if (!currentUser) {
+    openChatAuth();
+    return;
+  }
+
+  const file =
+    document.getElementById("avatarFile").files[0];
+
+  const status =
+    document.getElementById("avatarStatus");
+
+  const button =
+    document.getElementById("avatarUploadButton");
+
+  if (!file) {
+    status.textContent = "Choose a picture first.";
+    return;
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    status.textContent = "Unsupported image type.";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    status.textContent = "Picture must be under 5 MB.";
+    return;
+  }
+
+  const userId = currentUser.id;
+
+  button.disabled = true;
+
+  status.style.color = "var(--muted)";
+  status.textContent = "Uploading picture...";
+
+  try {
+
+    const processedImage = await prepareAvatar(file);
+
+    const path = userId + "/avatar.jpg";
+
+    if (currentUser?.id !== userId) return;
+
+    const { error:uploadError } =
+      await supabaseClient.storage
+        .from(avatarBucket)
+        .upload(path,processedImage,{
+          upsert:true,
+          contentType:"image/jpeg",
+          cacheControl:"60"
+        });
+
+    if (uploadError) throw uploadError;
+
+    if (currentUser?.id !== userId) return;
+
+    const { error:profileError } =
+      await supabaseClient.rpc(
+        "save_blaxk_avatar"
+      );
+
+    if (profileError) throw profileError;
+
+    status.style.color = "#38cc75";
+
+    status.textContent =
+      "Profile picture updated successfully!";
+
+    document.getElementById("avatarFile").value = "";
+
+    await loadMyAvatar();
+    await loadChatMessages();
+
+  } catch (error) {
+
+    status.style.color = "#ff6060";
+
+    status.textContent =
+      "Upload failed: " + error.message;
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+
+// LOAD YOUR PROFILE PICTURE
+
+async function loadMyAvatar() {
+
+  if (!currentUser || !supabaseClient) return;
+
+  const userId = currentUser.id;
+
+  const { data,error } = await supabaseClient
+    .from("profiles")
+    .select("username,avatar_url")
+    .eq("id",userId)
+    .maybeSingle();
+
+  if (currentUser?.id !== userId) return;
+
+  if (error || !data) {
+    document.getElementById("avatarStatus")
+      .textContent = error?.message || "Profile unavailable.";
+
+    return;
+  }
+
+  const preview =
+    document.getElementById("avatarPreview");
+
+  preview.replaceChildren(
+    createAvatar(data,userId,100)
+  );
+
+  const initial =
+    document.getElementById("profileInitial");
+
+  if (initial) {
+
+    initial.style.display = "flex";
+
+    initial.replaceChildren(
+      createAvatar(data,userId,60)
+    );
+
+  }
+}
+
+// VIEW OTHER USERS' PROFILES
+
+let profileRequest = 0;
+
+async function viewPublicProfile(userId) {
+
+  const request = ++profileRequest;
+
+  const modal =
+    document.getElementById("publicProfileModal");
+
+  const avatar =
+    document.getElementById("publicAvatar");
+
+  const username =
+    document.getElementById("publicUsername");
+
+  const joined =
+    document.getElementById("publicJoined");
+
+  const actions =
+    document.getElementById("publicProfileActions");
+
+  avatar.replaceChildren();
+  actions.replaceChildren();
+
+  username.textContent = "Loading...";
+  joined.textContent = "";
+
+  if (!modal.open) modal.showModal();
+
+  const { data,error } = await supabaseClient
+    .from("profiles")
+    .select("username,avatar_url,created_at")
+    .eq("id",userId)
+    .maybeSingle();
+
+  if (request !== profileRequest) return;
+
+  if (error || !data) {
+    username.textContent = "Profile unavailable";
+    return;
+  }
+
+  avatar.appendChild(
+    createAvatar(data,userId,110)
+  );
+
+  username.textContent = "@" + data.username;
+
+  if (data.created_at) {
+
+    joined.textContent =
+      "Member since " +
+      new Date(data.created_at)
+        .toLocaleDateString();
+
+  }
+
+  if (currentUser && currentUser.id !== userId) {
+
+    const blockButton =
+      document.createElement("button");
+
+    blockButton.textContent = "Block user";
+    blockButton.className = "danger";
+    blockButton.style.marginBottom = "15px";
+
+    blockButton.onclick = async () => {
+      modal.close();
+      await blockUser(userId);
+    };
+
+    actions.appendChild(blockButton);
+
+  }
+}
+
+// ADD PROFILE PICTURES TO CHAT
+
+const originalChatRenderer = renderChatMessages;
+
+renderChatMessages = function(rows) {
+
+  originalChatRenderer(rows);
+
+  if (!rows || !rows.length) return;
+
+  const messages = document.querySelectorAll(
+    "#chatMessages .chat-message"
+  );
+
+  messages.forEach((message,index) => {
+
+    const row = rows[index];
+
+    if (!row) return;
+
+    const meta = message.querySelector(".chat-meta");
+
+    if (!meta) return;
+
+    meta.replaceChildren();
+
+    const profileButton =
+      document.createElement("button");
+
+    profileButton.className = "profile-link";
+
+    const avatar = createAvatar(
+      row.profiles,
+      row.user_id,
+      42
+    );
+
+    const name = document.createElement("span");
+
+    name.textContent =
+      "@" + (row.profiles?.username || "BLAXK user");
+
+    if (currentUser?.id === row.user_id) {
+      name.textContent += " (You)";
+    }
+
+    profileButton.append(avatar,name);
+
+    profileButton.onclick = () => {
+      viewPublicProfile(row.user_id);
+    };
+
+    const timestamp =
+      document.createElement("span");
+
+    timestamp.textContent =
+      new Date(row.created_at).toLocaleString();
+
+    meta.append(profileButton,timestamp);
+
+  });
+
+};
+
+// REFRESH AVATAR AFTER USERNAME CHANGES
+
+const originalLoadUsername = loadUsername;
+
+loadUsername = async function() {
+
+  await originalLoadUsername();
+  await loadMyAvatar();
+
+};
+
+// ACCOUNT CHANGES
+
+if (supabaseClient) {
+
+  supabaseClient.auth.onAuthStateChange(
+    (event,session) => {
+
+      setTimeout(() => {
+
+        if (session?.user) {
+
+          loadMyAvatar();
+
+        } else {
+
+          document.getElementById("avatarPreview")
+            .replaceChildren();
+
+          document.getElementById("avatarFile")
+            .value = "";
+
+          document.getElementById("avatarStatus")
+            .textContent = "";
+
+        }
+
+      },150);
+
+    }
+  );
+
+}
+
+if (currentUser) {
+  loadMyAvatar();
+}
+
+loadChatMessages();
 
 </script>
 </body>
