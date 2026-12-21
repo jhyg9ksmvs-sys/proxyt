@@ -705,6 +705,26 @@ function isGameSite(url) {
   const host = new URL(url).hostname.toLowerCase().replace(/\.+$/, "");
   return gameHosts.some(domain => host === domain || host.endsWith("." + domain));
 }
+const banNames={public_chat:"Public chat",gaming:"Gaming",account:"Account suspension",profile:"Profile editing",communication:"Communication",dm:"DM",group_chat:"Group chat"};
+const otherRestrictions=document.createElement("aside");
+otherRestrictions.setAttribute("role","status");
+otherRestrictions.style.cssText="max-width:1080px;margin:auto;overflow-wrap:anywhere";
+$("gameAccessNotice").after(otherRestrictions);
+let activeCommunicationStop=false;
+function showOtherRestrictions(rows){
+  otherRestrictions.replaceChildren();
+  activeCommunicationStop=rows.some(row=>["communication","account"].includes(row.ban_type));
+  for(const r of rows){
+    if(["public_chat","account","gaming"].includes(r.ban_type)) continue;
+    const p=document.createElement("p");
+    p.style.cssText="padding:12px;border-left:4px solid var(--accent);background:var(--panel)";
+    p.textContent=[(banNames[r.ban_type]||r.ban_type)+" restricted",r.reason,
+      "Issued by "+(r.moderator_name?"@"+r.moderator_name:"staff")+
+      (r.moderator_role?" ("+r.moderator_role+")":""),
+      r.permanent?"Permanent":"Until "+new Date(r.expires_at).toLocaleString()].join(" · ");
+    otherRestrictions.append(p);
+  }
+}
 const gameNotice = $("gameAccessNotice");
 let gameAccessMessage = "Checking game access…";
 let launchScope = "pending";
@@ -746,10 +766,11 @@ async function refreshGameAccess() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);
   try {
-    const {data,error} = await supabaseClient.rpc("get_my_restrictions")
+    const {data,error} = await supabaseClient.rpc("blaxk_active_bans",{staff_view:false})
       .abortSignal(controller.signal);
     if (ticket !== gameRequest || version !== accountVersion) return;
     if (error || !Array.isArray(data)) throw error || new Error("No response");
+    showOtherRestrictions(data);
     const ban = data.find(r => r.ban_type === "account") ||
                 data.find(r => r.ban_type === "gaming");
     gameChecked = Date.now();
@@ -941,6 +962,7 @@ async function applyUser(user) {
   authInitialized = true;
   accountVersion++;
   currentUser = user || null;
+  showOtherRestrictions([]);
   gameChecked = 0;
   setGameAccess(currentUser ? "Checking game access…" : "");
   refreshGameAccess();
@@ -7075,174 +7097,158 @@ switchModPage = function(page) {
 
 };
 
-// ADD BAN BUTTONS TO REPORTS
-
-const reportsBeforeBans = renderModeratorReports;
-
-renderModeratorReports = function(reports) {
-
-  reportsBeforeBans(reports);
-
-  const cards = document.querySelectorAll(
-    "#modReportsList .mod-report"
-  );
-
-  cards.forEach((card,index) => {
-
-    const report = reports[index];
-
-    if (!report) return;
-
-    const controls = document.createElement("div");
-
-    controls.className = "ban-controls";
-
-    const duration = document.createElement("select");
-
-    const options = [
-      [1,"1 day"],
-      [3,"3 days"],
-      [7,"7 days"],
-      [30,"30 days"]
-    ];
-
-    options.forEach(item => {
-
-      const option = document.createElement("option");
-
-      option.value = item[0];
-
-      option.textContent = item[1];
-
-      duration.appendChild(option);
-
-    });
-
-    const banButton = document.createElement("button");
-
-    banButton.className = "ban-button";
-
-    banButton.textContent = "🔨 Ban";
-
-    const permanentButton =
-      document.createElement("button");
-
-    permanentButton.className =
-      "permanent-ban-button";
-
-    permanentButton.textContent = "🚫 Permanent Ban";
-
-    // ISSUE CHAT BAN
-
-    async function issueBan(days) {
-
-      if (!currentUser || !staffAccess) return;
-
-      const username = report.username;
-
-      const confirmation = days === 0
-
-        ? "Permanently ban @" + username +
-          " from public chat?"
-
-        : "Ban @" + username +
-          " from public chat for " +
-          days + " day(s)?";
-
-      if (!confirm(confirmation)) return;
-
-      // EXTRA CONFIRMATION FOR PERMANENT BANS
-
-      if (days === 0) {
-
-        const approval = prompt(
-          "Permanent bans require staff approval. " +
-          "Type BAN to confirm."
-        );
-
-        if (approval !== "BAN") {
-
-          alert("Permanent ban cancelled.");
-
-          return;
-
-        }
-
-      }
-
-      const buttons = card.querySelectorAll(
-        "button, select"
-      );
-
-      buttons.forEach(element => {
-
-        element.disabled = true;
-
-      });
-
-      try {
-
-        const { error } = await supabaseClient
-          .rpc("issue_chat_ban", {
-
-            target_report:report.report_id,
-
-            duration_days:days
-
-          });
-
-        if (error) throw error;
-
-        alert(
-
-          days === 0
-
-            ? "Permanent chat ban issued."
-
-            : "Temporary chat ban issued."
-
-        );
-
-        await refreshModeratorDashboard();
-
-      } catch (error) {
-
-        alert("Ban failed: " + error.message);
-
-      } finally {
-
-        buttons.forEach(element => {
-
-          element.disabled = false;
-
-        });
-
-      }
-
+// RESTRICTION EDITOR
+const restrictDialog = document.createElement("dialog");
+restrictDialog.id="restrictDialog";
+restrictDialog.setAttribute("aria-labelledby","restrictHeading");
+restrictDialog.innerHTML = `
+<style>
+#restrictDialog {max-height:90vh;overflow:auto}
+#restrictDialog h2 {margin:0 0 15px}
+#restrictDialog label {font-weight:bold;display:block;margin:12px 0}
+#restrictDialog input,#restrictDialog select,#restrictDialog textarea {
+  font:inherit;font-weight:normal;display:block;width:100%;margin-top:6px;
+  background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px}
+#restrictDialog [hidden]{display:none!important}
+#restrictDialog p {overflow-wrap:anywhere;line-height:1.45}
+#restrictDialog fieldset {border:0;padding:0;margin:0;min-width:0}
+</style>
+<form>
+<h2 id="restrictHeading">New restriction</h2>
+<fieldset>
+<label>Username<input name="person" required autocomplete="off" maxlength="21" placeholder="Exact username"></label>
+<label>Ban type<select name="scope">
+<option value="public_chat">Public chat</option>
+<option value="profile">Profile editing</option>
+<option value="gaming">Gaming</option>
+<option value="communication">Communication</option>
+<option value="account">Account suspension</option>
+<option disabled>DM · Coming later</option>
+<option disabled>Group chat · Coming later</option>
+</select></label>
+<p id="restrictHint"></p>
+<label>Duration<select name="period">
+<option value="5">5 minutes</option><option value="15">15 minutes</option>
+<option value="60">1 hour</option><option value="360">6 hours</option>
+<option value="720">12 hours</option><option value="1440">1 day</option>
+<option value="4320">3 days</option><option value="10080">7 days</option>
+<option value="20160">14 days</option><option value="43200">30 days</option>
+<option value="custom">Custom duration</option><option value="0">Permanent</option>
+</select></label>
+<label hidden>Minutes (1 to 525600)<input type="number" min="1" max="525600" step="1" name="minutes" disabled></label>
+<label>Reason shown to the user and staff<textarea name="why" required minlength="5" maxlength="500" rows="3"></textarea></label>
+<label hidden>Type BAN for a permanent restriction<input name="approval" autocomplete="off" disabled></label>
+<p role="alert"></p>
+<button type="button">Cancel</button> <button class="ban-button" type="submit">Confirm ban</button>
+</fieldset></form>`;
+document.body.append(restrictDialog);
+const restrictForm=restrictDialog.querySelector("form");
+const fieldsBan=restrictForm.elements;
+const banFeedback=restrictForm.querySelector("[role=alert]");
+const banPanel=restrictForm.querySelector("fieldset");
+let currentBanForm=null;
+function updateRestrictionOptions(){
+  const hints={
+    public_chat:"Stops public chat posts.",
+    profile:"Stops username and avatar changes.",
+    gaming:"Blocks listed games in BLAXK. Regular sites stay available.",
+    communication:"Stops public chat posts. Private messaging is not available yet.",
+    account:"Blocks launches and restricts account features. Admins and owners only."
+  };
+  $("restrictHint").textContent=hints[fieldsBan.scope.value];
+  for(const [name,period] of [["minutes","custom"],["approval","0"]]){
+    const field=fieldsBan[name];
+    field.parentElement.hidden=field.disabled=fieldsBan.period.value!==period;
+    field.required=!field.disabled;
+  }
+  fieldsBan.approval.value="";
+}
+fieldsBan.scope.onchange=fieldsBan.period.onchange=updateRestrictionOptions;
+function closeBanForm(){
+  currentBanForm=null;
+  restrictDialog.close();
+  restrictForm.reset();
+  banPanel.disabled=false;
+  banFeedback.textContent="";
+}
+function openBanForm(report=null){
+  if(!staffAccess || !currentUser || restrictDialog.open) return;
+  currentBanForm={staff:currentUser.id,report};
+  restrictForm.reset();
+  fieldsBan.person.readOnly=!!report;
+  fieldsBan.person.value=report?.username || "";
+  $("restrictHeading").textContent=report ? "Resolve report #" + report.report_id : "New restriction";
+  updateRestrictionOptions();
+  restrictDialog.showModal();
+}
+restrictForm.querySelector('[type="button"]').onclick=closeBanForm;
+restrictDialog.oncancel=e=>{e.preventDefault();if(!banPanel.disabled) closeBanForm();};
+restrictForm.onsubmit=async event=>{
+  event.preventDefault();
+  const selection=currentBanForm;
+  if(!selection || banPanel.disabled) return;
+  const valid=()=>selection===currentBanForm && currentUser?.id===selection.staff && staffAccess;
+  if(!valid()) return closeBanForm();
+  const kind=fieldsBan.scope.value;
+  const custom=fieldsBan.period.value==="custom";
+  const minutes=Number(custom?fieldsBan.minutes.value:fieldsBan.period.value);
+  const reason=fieldsBan.why.value.trim();
+  const username=fieldsBan.person.value.trim().replace(/^@/,"");
+  if(!Number.isInteger(minutes)||minutes<(custom?1:0)||minutes>525600)
+    return banFeedback.textContent="Choose a valid duration.";
+  if(minutes===0 && fieldsBan.approval.value!=="BAN")
+    return banFeedback.textContent="Type BAN to confirm.";
+  if(Array.from(reason).length<5) return banFeedback.textContent="Enter at least 5 characters.";
+  const duration=custom?minutes+" minutes":fieldsBan.period.selectedOptions[0].textContent;
+  const label=fieldsBan.scope.selectedOptions[0].textContent;
+  banPanel.disabled=true;
+  banFeedback.textContent="Checking account…";
+  try{
+    let target=selection.report?.reported_user;
+    if(!selection.report){
+      const {data,error}=await supabaseClient.from("profiles").select("id,username").eq("username",username).maybeSingle();
+      if(error) throw error;
+      target=data?.id;
     }
-
-    banButton.onclick = () => {
-
-      issueBan(Number(duration.value));
-
-    };
-
-    permanentButton.onclick = () => {
-
-      issueBan(0);
-
-    };
-
-    controls.append(
-      duration,
-      banButton,
-      permanentButton
-    );
-
-    card.appendChild(controls);
-
+    if(!valid()) return;
+    if(!target) throw Error("Check the exact username, including capital letters.");
+    if(target===selection.staff) throw Error("You cannot ban yourself.");
+    if(!confirm("@"+username+" · "+label+" · "+duration+"\n"+reason+"\n\nApply this restriction?")){
+      banFeedback.textContent="";
+      return;
+    }
+    banFeedback.textContent="Saving…";
+    const {error}=await supabaseClient.rpc("blaxk_issue_restriction",{
+      target_id:target,kind,minutes_count:minutes,explanation:reason,report_key:selection.report?.report_id??null
+    });
+    if(error) throw error;
+    if(!valid()) return;
+    closeBanForm();
+    switchModPage("bans");
+    await refreshModeratorDashboard();
+  }catch(error){
+    if(valid()) banFeedback.textContent=error.message || "Could not verify the change. Check Banned Users.";
+  }finally{
+    if(selection===currentBanForm) banPanel.disabled=false;
+  }
+};
+const newRestrictionButton=document.createElement("button");
+newRestrictionButton.textContent="Ban User";
+newRestrictionButton.className="ban-button";
+newRestrictionButton.onclick=()=>openBanForm();
+bannedUsersTab.after(newRestrictionButton);
+const reportsBeforeBans=renderModeratorReports;
+renderModeratorReports=function(reports){
+  reportsBeforeBans(reports);
+  document.querySelectorAll("#modReportsList .mod-report").forEach((card,index)=>{
+    const report=reports[index];
+    if(!report) return;
+    const button=document.createElement("button");
+    button.className="ban-button";
+    button.textContent="Ban User";
+    button.onclick=()=>openBanForm(report);
+    card.append(button);
   });
-
 };
 
 // LOAD BANNED USERS
@@ -7258,7 +7264,7 @@ liftDialog.innerHTML = `
       style="display:block;width:100%;margin:12px 0;padding:12px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit"></textarea>
     <p role="alert" style="color:var(--text)"></p>
     <button type="button">Cancel</button>
-    <button type="submit" class="unban-button">Lift chat ban</button>
+    <button type="submit" class="unban-button">Lift restriction</button>
   </form>`;
 document.body.append(liftDialog);
 const liftForm = liftDialog.querySelector("form");
@@ -7289,7 +7295,7 @@ function showLiftDialog(ban, userId) {
   liftDialog.querySelector("h2").textContent =
     "Unban @" + (ban.username || "unknown") + "?";
   liftDialog.querySelector("#liftSummary").textContent =
-    (ban.permanent ? "Permanent" : "Temporary") + " public chat ban #" +
+    (banNames[ban.ban_type] || ban.ban_type) + (ban.permanent ? " · Permanent" : " · Temporary") + " #" +
     ban.ban_id + " · " + (ban.reason || "No reason recorded");
   liftDialog.showModal();
 }
@@ -7308,9 +7314,10 @@ liftForm.onsubmit = async event => {
   liftSubmit.disabled = liftCancel.disabled = liftReason.disabled = true;
   liftError.textContent = "Saving…";
   try {
-    const {error} = await supabaseClient.rpc("blaxk_unban", {
-      target_ban: selection.ban.ban_id,
-      unban_reason: reason
+    const {error} = await supabaseClient.rpc("blaxk_lift_restriction", {
+      kind: selection.ban.ban_type,
+      entry_id: selection.ban.ban_id,
+      explanation: reason
     });
     if (error) throw error;
   } catch (error) {
@@ -7323,7 +7330,7 @@ liftForm.onsubmit = async event => {
   resetLiftDialog();
   await Promise.allSettled([loadBannedUsers(), refreshModeratorDashboard(), checkBlaxkBan()]);
   if (staffAccess && currentUser?.id === selection.userId)
-    alert("Chat ban lifted. The reason was saved in staff history.");
+    alert("Restriction lifted. The reason was saved in staff history.");
 };
 
 async function loadBannedUsers() {
@@ -7341,8 +7348,8 @@ async function loadBannedUsers() {
     if (!["owner","admin","moderator"].includes(role)) throw new Error("Staff access required");
     const bans = [];
     for (let start = 0; ; start += 100) {
-      const {data,error} = await supabaseClient.rpc("get_blaxk_ban_list")
-        .order("banned_at",{ascending:false}).order("ban_id",{ascending:false})
+      const {data,error} = await supabaseClient.rpc("blaxk_active_bans",{staff_view:true})
+        .order("banned_at",{ascending:false}).order("ban_type").order("ban_id",{ascending:false})
         .range(start,start+99);
       if (!valid()) return;
       if (error) throw error;
@@ -7351,7 +7358,7 @@ async function loadBannedUsers() {
     }
     const content = document.createDocumentFragment();
     const heading = document.createElement("h3");
-    heading.textContent = bans.length ? "Active public chat bans (" + bans.length + ")" : "No active chat bans.";
+    heading.textContent = bans.length ? "Active restrictions (" + bans.length + ")" : "No active restrictions.";
     content.append(heading);
     if (role === "admin" && bans.length) {
       const note = document.createElement("p");
@@ -7366,22 +7373,22 @@ async function loadBannedUsers() {
       name.append(createAvatar(ban,ban.banned_user_id,36),"@" + (ban.username || "Unknown user"));
       const label = document.createElement("span");
       label.className = "ban-label";
-      label.textContent = ban.permanent ? "PERMANENT" : "TEMPORARY";
+      label.textContent = (banNames[ban.ban_type] || ban.ban_type) + (ban.permanent ? " · PERMANENT" : " · TEMPORARY");
       card.append(name,label);
       for (const line of [
         "Reason: " + (ban.reason || "Not recorded"),
         "Issued by " + (ban.moderator_name ? "@" + ban.moderator_name : "unknown staff") +
-          " · " + new Date(ban.banned_at).toLocaleString(),
+          (ban.moderator_role ? " ("+ban.moderator_role+")" : "") + " · " + new Date(ban.banned_at).toLocaleString(),
         ban.permanent ? "Expires: Never" : "Expires: " + new Date(ban.expires_at).toLocaleString()
       ]) {
         const p = document.createElement("p");
         p.textContent = line;
         card.append(p);
       }
-      if (role === "owner" || (role === "admin" && ban.banned_user_id !== userId)) {
+      if (ban.may_lift === true) {
         const button = document.createElement("button");
         button.className = "unban-button";
-        button.textContent = "Unban User";
+        button.textContent = "Lift restriction";
         button.onclick = () => showLiftDialog(ban,userId);
         card.append(button);
       }
@@ -7406,22 +7413,9 @@ async function checkBlaxkBan() {
   try {
 
     const { data,error } = await supabaseClient
-      .from("chat_bans")
-      .select(`
-        id,
-        reason,
-        permanent,
-        expires_at,
-        created_at,
-        revoked_at
-      `)
-      .eq("user_id",userId)
-      .is("revoked_at",null)
-      .or(
-        "permanent.eq.true,expires_at.gt." +
-        new Date().toISOString()
-      )
-      .order("created_at",{ascending:false})
+      .rpc("blaxk_active_bans",{staff_view:false})
+      .eq("ban_type","public_chat")
+      .order("banned_at",{ascending:false})
       .limit(1);
 
     if (error) throw error;
@@ -7498,12 +7492,14 @@ function updateBanDisplay() {
 
   document.getElementById("banReason")
     .textContent =
-      "Reason: " + activeBlaxkBan.reason;
+      "Reason: " + activeBlaxkBan.reason + " · Issued by " +
+      (activeBlaxkBan.moderator_name ? "@"+activeBlaxkBan.moderator_name : "staff") +
+      (activeBlaxkBan.moderator_role ? " ("+activeBlaxkBan.moderator_role+")" : "");
 
   document.getElementById("banIssued")
     .textContent =
       "Issued: " +
-      new Date(activeBlaxkBan.created_at)
+      new Date(activeBlaxkBan.banned_at)
         .toLocaleString();
 
   if (activeBlaxkBan.permanent) {
@@ -7563,6 +7559,10 @@ sendChatMessage = async function() {
 
   }
 
+  if(currentUser && activeCommunicationStop){
+    $("chatStatus").textContent="Your account cannot post right now. Check the restriction notice above.";
+    return;
+  }
   await sendBeforeBanSystem();
 
 };
@@ -7573,6 +7573,7 @@ function clearBlaxkBanData() {
 
   banRequestVersion++;
 
+  if(currentBanForm) closeBanForm();
   resetLiftDialog();
   banListVersion++;
 
@@ -7608,6 +7609,7 @@ const moderatorClearBeforeBans =
 
 closeModeratorAccess = function() {
 
+  if(currentBanForm) closeBanForm();
   resetLiftDialog();
   banListVersion++;
 
