@@ -6019,7 +6019,75 @@ function renderModeratorReports(reports) {
       viewPublicProfile(report.reported_user);
     };
 
-    actions.appendChild(profile);
+   actions.appendChild(profile);
+
+// DISMISS REPORT BUTTON
+
+const dismissButton = document.createElement("button");
+
+dismissButton.textContent = "✅ Dismiss Report";
+dismissButton.style.background = "#16803c";
+
+// REMOVE MESSAGE BUTTON
+
+const removeButton = document.createElement("button");
+
+removeButton.textContent = "🗑️ Remove Message";
+removeButton.style.background = "#b91c1c";
+
+// HANDLE MODERATION ACTIONS
+
+async function resolveReport(action) {
+
+  const confirmation = action === "remove"
+    ? "Remove this message from public chat?"
+    : "Dismiss this report without taking action?";
+
+  if (!confirm(confirmation)) return;
+
+  dismissButton.disabled = true;
+  removeButton.disabled = true;
+
+  try {
+
+    const { error } = await supabaseClient
+      .rpc("resolve_chat_report", {
+        target_report: report.report_id,
+        chosen_action: action
+      });
+
+    if (error) throw error;
+
+    await Promise.all([
+      refreshModeratorDashboard(),
+      loadChatMessages()
+    ]);
+
+    alert(
+      action === "remove"
+        ? "Message removed successfully."
+        : "Report dismissed successfully."
+    );
+
+  } catch (error) {
+
+    alert("Moderation failed: " + error.message);
+
+  } finally {
+
+    dismissButton.disabled = false;
+    removeButton.disabled = false;
+
+  }
+
+}
+
+dismissButton.onclick = () => resolveReport("dismiss");
+
+removeButton.onclick = () => resolveReport("remove");
+
+actions.appendChild(dismissButton);
+actions.appendChild(removeButton);
 
     card.append(
       header,
