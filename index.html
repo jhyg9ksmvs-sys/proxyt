@@ -9151,7 +9151,12 @@ function oxWorkerCode() {
       }
       if (!messages) return send("ready");
       send("thinking");
-      const result = await generator(messages,{max_new_tokens:100,do_sample:false});
+ const result = await generator(messages, {
+  max_new_tokens: 100,
+  do_sample: false,
+  repetition_penalty: 1.15,
+  no_repeat_ngram_size: 5
+});
       const answer = result[0]?.generated_text?.at(-1)?.content?.trim();
       if (!answer) throw Error("Empty reply");
       send("reply",answer.slice(0,2000));
