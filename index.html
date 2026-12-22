@@ -9285,12 +9285,88 @@ if (directReply) {
   oxRender();
   return;
 }
-  // ONYX calculator. Paste inside the submit handler before the download consent check.
+// ONYX calculator. Math 2.0
 {
-  function calculateOnyx(raw) {
-    let s = raw.trim().toLowerCase().replace(/\s+/g, " ")
-      .replace(/[?!.]+$/, "").trim();
-    const help = "Try a calculation like (15 - 7) × 2, 25% of 80, or sqrt(81).";
+ function calculateOnyx(raw) {
+  let s=raw.trim().toLowerCase().replace(/\s+/g," ").replace(/[?.]+$/,"").trim();
+  if (/^(?:show (?:the )?(?:steps|work)|explain that|step by step)$/.test(s)) {
+    const last=oxPairs.slice().reverse().find(p=>! /^(?:show (?:the )?(?:steps|work)|explain that|step by step)[?.]*$/i.test(p[0].trim()));
+    if(!last)return "Send a calculation first.";
+    s=last[0].toLowerCase().trim().replace(/[?.]+$/,"").trim();
+  }
+  s=s.replace(/^(?:show (?:the )?steps for|step by step|explain|simplify)[: ]+/, "")
+     .replace(/[, ]+(?:step by step|show (?:the )?(?:work|steps)|as a fraction)$/,"")
+     .replace(/^solve for x[: ]+/,"").replace(/−/g,"-").replace(/²/g,"^2").replace(/³/g,"^3");
+  const help="Try 1/2 + 1/3, 2^4, or solve 2x + 5 = 15.";
+  const fail=msg=>{throw Error(msg||help)};
+  const fmt=x=>String(Number(x.toPrecision(11)));
+  const steps=[];
+  const finish=answer=>answer+(steps.length?"\n\n"+steps.slice(0,10).map((line,i)=>(i+1)+". "+line).join("\n")+(steps.length>10?"\nShowing the first 10 steps.":""):"");
+  try {
+    const task=s.replace(/^(?:what is|what['’]?s|calculate|find|convert|how much is) (?:the )?/,"");
+    const conv=task.match(/^(-?(?:\d*\.)?\d+)\s*°?([a-z]+) (?:to|in|into) °?([a-z]+)$/);
+    if(conv){
+      const [,n,u,v]=conv, value=Number(n);
+      const units={};
+      function add(kind,scale,names){
+        for(const key of names.split(" "))units[key]=[kind,scale];
+      }
+      add("m",1,"m meter meters metre metres");add("m",1000,"km kilometer kilometers kilometre kilometres");
+      add("m",.01,"cm centimeter centimeters");add("m",.001,"mm millimeter millimeters");
+      add("m",.0254,"in inch inches");add("m",.3048,"ft foot feet");add("m",.9144,"yd yard yards");
+      add("m",1609.344,"mi mile miles");add("g",1,"g gram grams");add("g",1000,"kg kilogram kilograms");
+      add("g",453.59237,"lb lbs pound pounds");add("g",28.349523125,"oz ounce ounces");
+      add("s",1,"s sec second seconds");add("s",60,"min minute minutes");add("s",3600,"h hr hour hours");
+      add("s",86400,"day days");add("L",1,"l liter liters litre litres");add("L",.001,"ml milliliter milliliters");
+      const temp={c:"C",celsius:"C",f:"F",fahrenheit:"F"};
+      if(Object.hasOwn(temp,u)&&Object.hasOwn(temp,v)){
+        const same=temp[u]===temp[v],c=temp[u]==="C";
+        const result=same?value:c?value*9/5+32:(value-32)*5/9;
+        if(!same)steps.push(c?"Multiply by 9/5, then add 32.":"Subtract 32, then multiply by 5/9.");
+        return finish(n+" °"+temp[u]+" ≈ "+fmt(result)+" °"+temp[v]);
+      }
+      if(!Object.hasOwn(units,u)||!Object.hasOwn(units,v))return "Try km to miles, lb to kg, hours to minutes, L to mL, or °C to °F.";
+      const [base,a]=units[u],[target,b]=units[v];
+      if(base!==target)return "Those units measure different things.";
+      steps.push(n+" × "+a+" ≈ "+fmt(value*a)+" "+base,"Divide by "+b+" to convert to "+v+".");
+      return finish(n+" "+u+" ≈ "+fmt(value*a/b)+" "+v);
+    }
+    const geo=task.match(/^(area|perimeter|circumference|volume)(?: of)? (?:an? |the )?(circle|rectangle|triangle|square|cube|sphere|cylinder|rectangular prism)\b(.*)$/);
+    if(geo){
+      const [,op,shape,tail]=geo;
+      const table={
+       "area circle":["radius","πr²",r=>Math.PI*r*r],
+       "circumference circle":["radius","2πr",r=>2*Math.PI*r],
+       "perimeter circle":["radius","2πr",r=>2*Math.PI*r],
+       "area rectangle":["length width","l × w",(l,w)=>l*w],
+       "perimeter rectangle":["length width","2(l + w)",(l,w)=>2*(l+w)],
+       "area triangle":["base height","b × h ÷ 2",(b,h)=>b*h/2],
+       "perimeter triangle":["a b c","a + b + c",(a,b,c)=>a+b+c],
+       "area square":["side","s²",a=>a*a],
+       "perimeter square":["side","4s",a=>4*a],
+       "volume cube":["side","s³",a=>a**3],
+       "volume sphere":["radius","4πr³ ÷ 3",r=>4*Math.PI*r**3/3],
+       "volume cylinder":["radius height","πr²h",(r,h)=>Math.PI*r*r*h],
+       "volume rectangular prism":["length width height","l × w × h",(l,w,h)=>l*w*h]
+      };
+      const spec=table[op+" "+shape];
+      if(!spec)return "Try area of a triangle, circumference of a circle or volume of a cube.";
+      const [labels,formula,fn]=spec;
+      let dims=tail.replace(/\b(with|of|and|a|an|the|by|is)\b|[,:=×]/g," ").replace(/(\d)\s*x\s*(?=\d)/g,"$1 ");
+      const nums=[],names=[],measures=[];
+      dims=dims.replace(/([a-z]+)?\s*(\d*\.?\d+)\s*(mm|cm|km|m|ft|in|yd)?\b/g,(_,label,x,unit)=>{
+        nums.push(Number(x));names.push(label||"");if(unit)measures.push(unit);return " ";
+      });
+      const keys=labels.split(" ");
+      const hint="Use "+labels+" in that order with matching units. Formula: "+formula;
+      if(dims.trim()||nums.length!==keys.length||new Set(measures).size>1||nums.some(n=>n<=0))return hint;
+      if(names[0]==="diameter"&&keys[0]==="radius"){names[0]="radius";nums[0]/=2;steps.push("Divide the diameter by 2 to find the radius.");}
+      if(names.some((name,i)=>name&&name!==keys[i]&&name!==keys[i][0]))return hint;
+      if(shape==="triangle"&&op==="perimeter"&&2*Math.max(...nums)>=fn(...nums))return "Those lengths cannot form a triangle.";
+      steps.push("Use "+formula+".",keys.map((k,i)=>k+" = "+nums[i]).join(", ")+".");
+      const result=fn(...nums);
+      return finish(op+" "+(formula.includes("π")||Number(fmt(result))!==result?"≈ ":"= ")+fmt(result)+" "+(measures[0]||"units")+(op==="area"?"²":op==="volume"?"³":""));
+    }
     const story = s.match(/^(?:if )?i (?:have|had) (\d+) ([a-z]+)\s*,? (?:and |then |and i |i )?(give away|gave away|lose|lost|eat|ate|sell|sold|get|got|buy|bought|receive|received) (\d+)(?: (?:more )?\2| more)?[.,]? (?:how many(?: \2)? (?:do i have|will i have|are|are there)(?: left| remaining| now| in total)?|how many (?:left|remain))$/);
     let unit = "";
     if (story) {
@@ -9321,79 +9397,151 @@ if (directReply) {
       unit = "%";
     }
     const display = s;
-    s = s.replace(/\b(?:the )?square root of\b/g, "√")
-      .replace(/\bsqrt\b/g, "√").replace(/\bplus\b/g, "+")
-      .replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied by)\b/g, "*")
-      .replace(/\bdivided by\b/g, "/").replace(/\bpercent\b/g, "%")
-      .replace(/%\s*of\b/g, "%*").replace(/[×x]/g, "*")
-      .replace(/÷/g, "/").replace(/−/g, "-");
-    if (!/\d/.test(s)) return null;
-    if (/[^\d.\s+*/%()√-]/.test(s))
-      return cmd || /^[\d.\s+*/%()√^=-]+$/.test(s) ? help : null;
-    if (!cmd && !/[+*/%()√-]/.test(s)) return null;
-    if (/%\s*[+-]/.test(s) || /[+-]\s*\d+(?:\.\d+)?\s*%\s*$/.test(s))
-      return "For a percentage change, try 80 × (1 + 20 / 100) or 80 × (1 - 20 / 100).";
-    const tokens = s.match(/\d+(?:\.\d*)?|\.\d+|\S/g) || [];
-    if (tokens.length > 120) return "Please use a shorter expression.";
-    let i = 0;
-    function checked(x) {
-      if (!Number.isFinite(x) || Math.abs(x)>Number.MAX_SAFE_INTEGER)
-        throw Error("That number is outside my calculator’s range.");
-      return x;
+    const equation=s.includes("=");
+    s=s.replace(/\b(?:the )?square root of\b|\bsqrt\b/g,"√")
+      .replace(/\bplus\b/g,"+").replace(/\bminus\b/g,"-")
+      .replace(/\b(?:times|multiplied by)\b|×/g,"*").replace(/\bdivided by\b|÷/g,"/")
+      .replace(/\bpercent\b/g,"%").replace(/%\s*of\b/g,"%*")
+      .replace(/\*\*/g,"^").replace(/\bsquared\b/g,"^2").replace(/\bcubed\b/g,"^3");
+    if(!equation)s=s.replace(/(\d|\))\s*x\s*(?=[\d(])/g,"$1*");
+    if(!/\d/.test(s)&&!/^x\s*=\s*x$/.test(s))return null;
+    if(/[^\d.\s+*/%()√^x=-]/.test(s))return cmd||equation?help:null;
+    if(!cmd&&!/[+*/%()√^x=-]/.test(s))return null;
+    if(!equation&&s.includes("x"))return "Include both sides, like 2x + 5 = 15.";
+    if(/%\s*[+-]/.test(s)||/[+-]\s*\d+(?:\.\d+)?\s*%\s*$/.test(s))return "For a 20% increase, try 80 × (1 + 20 / 100).";
+    const tokens=s.replace(/(\d|\))\s*(?=[x(√])/g,"$1*").replace(/x\s*\(/g,"x*(").match(/\d+(?:\.\d*)?|\.\d+|\S/g)||[];
+    if(tokens.length>100)return "Please use a shorter expression.";
+    let i=0,approx=false;
+    function R(n,d=1n){
+      if(!d)fail("Division by zero is undefined.");
+      if(d<0n){n=-n;d=-d;}
+      let a=n<0n?-n:n,b=d;
+      while(b)[a,b]=[b,a%b];
+      n/=a;d/=a;
+      if(n.toString().length>55||d.toString().length>55)fail("Please use smaller numbers.");
+      return {n,d};
     }
-    function factor() {
-      const t = tokens[i++];
-      if (t === "-") return -factor();
-      if (t === "+") return factor();
-      if (t === "√") {
-        const x = factor();
-        if (x < 0) throw Error("A negative number has no real square root.");
-        return Math.sqrt(x);
-      }
-      let x;
-      if (t === "(") {
-        x = sum();
-        if (tokens[i++] !== ")") throw Error(help);
-      } else {
-        if (!t || !/^(?:\d|\.\d)/.test(t)) throw Error(help);
-        x = checked(Number(t));
-      }
-      if (tokens[i] === "%") { i++; x /= 100; }
-      return x;
+    function decimal(t){
+      const [a,b=""]=t.split(".");
+      return R(BigInt(a+b),10n**BigInt(b.length));
     }
-    function product() {
-      let x = factor();
-      while (["*","/"].includes(tokens[i])) {
-        const op = tokens[i++], y = factor();
-        if (op === "/" && y === 0) throw Error("Division by zero is undefined.");
-        x = checked(op === "*" ? x*y : x/y);
+    const zero=R(0n),one=R(1n);
+    const add=(a,b)=>R(a.n*b.d+b.n*a.d,a.d*b.d);
+    const neg=a=>R(-a.n,a.d);
+    const sub=(a,b)=>add(a,neg(b));
+    const mul=(a,b)=>R(a.n*b.n,a.d*b.d);
+    const div=(a,b)=>R(a.n*b.d,a.d*b.n);
+    const val=a=>Number(a.n)/Number(a.d);
+    const str=a=>a.d===1n?String(a.n):a.n+"/"+a.d;
+    const show=a=>approx?fmt(val(a)):str(a);
+    const result=a=>show(a)+(!approx&&a.d!==1n?" (≈ "+fmt(val(a))+")":"");
+    const C=b=>({a:zero,b});
+    const linear="I can solve linear equations in x. Try 3x - 2 = x + 6.";
+    const term=a=>a.n===a.d?"x":a.n===-a.d?"-x":str(a)+"x";
+    const text=p=>!p.a.n?show(p.b):term(p.a)+(p.b.n<0n?" − "+show(neg(p.b)):p.b.n?" + "+show(p.b):"");
+    function combine(l,op,r){
+      const a=l.a,b=l.b,c=r.a,d=r.b;
+      let out;
+      if(op==="+")out={a:add(a,c),b:add(b,d)};
+      if(op==="-")out={a:sub(a,c),b:sub(b,d)};
+      if(op==="*"){
+        if(a.n&&c.n)fail(linear);
+        out={a:add(mul(a,d),mul(b,c)),b:mul(b,d)};
       }
-      return x;
-    }
-    function sum() {
-      let x = product();
-      while (["+","-"].includes(tokens[i])) {
-        const op = tokens[i++], y = product();
-        x = checked(op === "+" ? x+y : x-y);
+      if(op==="/"){
+        if(c.n)fail(linear);
+        out={a:div(a,d),b:div(b,d)};
       }
-      return x;
+      if(op==="^"){
+        if(c.n||a.n)fail(linear);
+        if(d.d!==1n||d.n>100n||d.n< -100n)fail("Use a whole-number exponent from -100 to 100.");
+        if(!b.n&&!d.n)fail("0^0 is undefined in this calculator.");
+        const e=d.n<0n?-d.n:d.n;
+        const p=R(b.n**e,b.d**e);
+        out=C(d.n<0n?div(one,p):p);
+      }
+      if(!a.n&&!c.n){
+        if((op==="+"||op==="-")&&b.d!==d.d&&!approx)
+          {
+            let h=b.d,k=d.d;
+            while(k)[h,k]=[k,h%k];
+            const common=b.d*d.d/h;
+            steps.push("Use denominator "+common+": "+b.n*(common/b.d)+"/"+common+" "+op+" "+d.n*(common/d.d)+"/"+common);
+          }
+        const wrap=x=>x.n<0n||x.d!==1n?"("+show(x)+")":show(x);
+        steps.push(wrap(b)+" "+({"*":"×","/":"÷"}[op]||op)+" "+wrap(d)+(approx?" ≈ ":" = ")+show(out.b));
+      }
+      return out;
     }
-    try {
-      const n = sum();
-      if (i !== tokens.length) return help;
-      const result = Number.isInteger(n) ? n : Number(n.toPrecision(12));
-      if (result === 1) unit = unit.replace(/^( [a-z]+)s(?= |$)/, "$1");
-      return display + (result === n ? " = " : " ≈ ") + result + unit;
-    } catch (err) { return err.message; }
-  }
+    function primary(){
+      const t=tokens[i++];
+      let p;
+      if(t==="("){p=sum();if(tokens[i++]!==")")fail();}
+      else if(t==="x")p={a:one,b:zero};
+      else if(t==="√"){
+        const x=primary();
+        if(x.a.n)fail(linear);
+        if(x.b.n<0n)fail("A negative number has no real square root.");
+        const a=BigInt(Math.round(Math.sqrt(Number(x.b.n)))),b=BigInt(Math.round(Math.sqrt(Number(x.b.d))));
+        if(a*a===x.b.n&&b*b===x.b.d)p=C(R(a,b));
+        else{
+          if(equation)fail("Use exact rational coefficients in equations.");
+          const v=Math.sqrt(val(x.b));
+          if(v<1e-10||v>1e12)fail("Root outside calculator range.");
+          p=C(decimal(v.toFixed(14)));approx=true;
+        }
+        steps.push("√("+show(x.b)+")"+(approx?" ≈ ":" = ")+show(p.b));
+      }
+      else if(t&&/^(?:\d|\.\d)/.test(t))p=C(decimal(t));
+      else fail();
+      if(tokens[i]==="%"){i++;p=combine(p,"/",C(R(100n)));}
+      return p;
+    }
+    function unary(){
+      if(tokens[i]==="+"){i++;return unary();}
+      if(tokens[i]==="-"){i++;const p=unary();return {a:neg(p.a),b:neg(p.b)};}
+      let p=primary();
+      if(tokens[i]==="^"){i++;p=combine(p,"^",unary());}
+      return p;
+    }
+    function product(){
+      let p=unary();
+      while(["*","/"].includes(tokens[i]))p=combine(p,tokens[i++],unary());
+      return p;
+    }
+    function sum(){
+      let p=product();
+      while(["+","-"].includes(tokens[i]))p=combine(p,tokens[i++],product());
+      return p;
+    }
+    const left=sum();
+    if(equation){
+      if(tokens[i++]!=="=")fail();
+      const right=sum();
+      if(i!==tokens.length)fail();
+      if(!s.includes("x"))return finish(sub(left.b,right.b).n?"False":"True");
+      const a=sub(left.a,right.a),b=sub(right.b,left.b);
+      steps.length=0;
+      steps.push("Simplify both sides: "+text(left)+" = "+text(right),
+        "Collect x terms on the left and constants on the right: "+(a.n?term(a):"0")+" = "+str(b));
+      if(!a.n)return finish(b.n?"No solution":"Every real x works.");
+      const answer=div(b,a);
+      if(a.n!==a.d)steps.push("Divide both sides by "+str(a)+" to get x = "+str(answer)+".");
+      return finish("x = "+result(answer));
+    }
+    if(i!==tokens.length)fail();
+    if(left.b.n===left.b.d)unit=unit.replace(/^( [a-z]+)s(?= |$)/,"$1");
+    return finish(display+(approx?" ≈ ":" = ")+result(left.b)+unit);
+  } catch(e){return e instanceof RangeError?help:e.message;}
+ }
   const mathAnswer = calculateOnyx(q);
   if (mathAnswer !== null) {
     onyxInput.value = "";
     oxPairs.push([q, mathAnswer]);
-    oxPairs = oxPairs.slice(-10);
+    if (oxPairs.length > 10) oxPairs.splice(0, oxPairs.length - 10);
     oxSave();
     oxRender();
-    oxState.textContent = "ONYX calculator";
+    oxState.textContent = "ONYX Math 2.0";
     onyxInput.focus();
     return;
   }
