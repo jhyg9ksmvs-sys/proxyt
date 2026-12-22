@@ -8964,6 +8964,143 @@ setTimeout(() => {
   const list=$("bgList"),status=$("bgStatus"),nav=$("bgNav"),feed=$("bgFeed"),posts=$("bgPosts"),draft=$("bgDraft");
   const feedback=$("bgFeedback"),options=$("bgOptionsList"),note=$("bgNote"),older=$("bgOlder"),jump=$("bgJump");
   const main=btn("Groups",()=>openLobby("mine"),"primary");main.id="bgMain";
+  const onyxButton = btn("✦ ONYX", () => {
+  document.getElementById("onyxChat").showModal();
+});
+
+onyxButton.id = "onyxButton";
+onyxButton.style.background = "#713bd1";
+onyxButton.style.fontWeight = "bold";
+
+const onyxChat = document.createElement("dialog");
+
+onyxChat.id = "onyxChat";
+onyxChat.className = "bxd bg-shell";
+
+onyxChat.innerHTML = `
+  <div class="bx-head">
+    <h2 style="color:#a970ff">✦ ONYX AI</h2>
+    <button id="onyxClear">Clear chat</button>
+    <button onclick="this.closest('dialog').close()">
+      Close
+    </button>
+  </div>
+
+  <div class="bg-info">
+    BLAXK AI Assistant · Preview
+  </div>
+
+  <div class="bx-scroll" id="onyxMessages">
+
+    <div style="
+      background:var(--card);
+      padding:16px;
+      border-radius:14px;
+      margin:10px;
+    ">
+      <strong style="color:#a970ff">✦ ONYX</strong>
+      <p>Hey! I'm ONYX, your BLAXK assistant.</p>
+      <p>What can I help you with today?</p>
+    </div>
+
+  </div>
+
+  <div style="padding:15px">
+    <div style="display:flex;gap:8px">
+
+      <input
+        id="onyxInput"
+        placeholder="Message ONYX..."
+        maxlength="1000"
+        style="flex:1;min-width:0"
+      >
+
+      <button id="onyxSend" class="primary">
+        Send
+      </button>
+
+    </div>
+
+    <p style="
+      font-size:11px;
+      color:var(--muted);
+      text-align:center;
+    ">
+      ONYX can make mistakes. Don't share personal information.
+    </p>
+  </div>
+`;
+
+document.body.appendChild(onyxChat);
+const onyxMessages = document.getElementById("onyxMessages");
+const onyxInput = document.getElementById("onyxInput");
+const onyxSend = document.getElementById("onyxSend");
+const onyxClear = document.getElementById("onyxClear");
+
+const onyxWelcome = onyxMessages.innerHTML;
+
+function addOnyxMessage(sender, text) {
+  const bubble = document.createElement("div");
+
+  bubble.style.cssText = `
+    background:var(--card);
+    padding:14px;
+    border-radius:14px;
+    margin:10px;
+    overflow-wrap:anywhere;
+    white-space:pre-wrap;
+  `;
+
+  const name = document.createElement("strong");
+  name.textContent = sender;
+  name.style.color = "#a970ff";
+
+  const message = document.createElement("p");
+  message.textContent = text;
+
+  bubble.append(name, message);
+  onyxMessages.appendChild(bubble);
+
+  onyxMessages.scrollTop = onyxMessages.scrollHeight;
+}
+
+function sendOnyxMessage() {
+  const text = onyxInput.value.trim();
+  if (!text) return;
+
+  addOnyxMessage("You", text);
+  onyxInput.value = "";
+
+  addOnyxMessage(
+    "✦ ONYX",
+    "I'm in preview mode. My AI connection isn't ready yet."
+  );
+}
+
+onyxSend.onclick = sendOnyxMessage;
+
+onyxInput.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    sendOnyxMessage();
+  }
+});
+
+onyxClear.onclick = () => {
+  onyxMessages.innerHTML = onyxWelcome;
+  onyxInput.value = "";
+};
+queueMicrotask(() => {
+  main.after(onyxButton);
+  onyxButton.hidden = main.hidden;
+
+new MutationObserver(() => {
+  onyxButton.hidden = main.hidden;
+}).observe(main, {
+  attributes: true,
+  attributeFilter: ["hidden"]
+});
+});
   const unseen=make("span","","bx-badge"),incoming=make("span","","bx-badge");
   main.append(unseen,incoming);$("bxOpenFriends").after(main);
   let staff=false,interest="";
