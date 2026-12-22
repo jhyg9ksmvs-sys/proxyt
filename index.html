@@ -713,6 +713,7 @@ $("gameAccessNotice").after(otherRestrictions);
 let activeCommunicationStop=false;
 function showOtherRestrictions(rows){
   window.dispatchEvent(new CustomEvent("blaxk-write-state",{detail:rows.some(r=>["dm","communication","account"].includes(r.ban_type))}));
+  window.dispatchEvent(new CustomEvent("blaxk-group-state",{detail:rows.some(r=>["group_chat","communication","account"].includes(r.ban_type))}));
   otherRestrictions.replaceChildren();
   activeCommunicationStop=rows.some(row=>["communication","account"].includes(row.ban_type));
   for(const r of rows){
@@ -7125,7 +7126,7 @@ restrictDialog.innerHTML = `
 <option value="communication">Communication</option>
 <option value="account">Account suspension</option>
 <option disabled>DM · Use DM reports</option>
-<option disabled>Group chat · Coming later</option>
+<option disabled>Group chat · Use Group reports</option>
 </select></label>
 <p id="restrictHint"></p>
 <label>Duration<select name="period">
@@ -8530,8 +8531,10 @@ setTimeout(() => {
   const opener=button("Messages",openInbox,"primary");
   const badge=create("span","","bx-badge");badge.hidden=true;opener.append(badge);
   id("bxOpenFriends").after(opener);
-  const staffButton=button("DM reports",openCases);
-  document.querySelector("#moderatorDashboard .mod-tabs").append(staffButton);
+  let groupReview=false;
+  const staffButton=button("DM reports",()=>openCases(false));
+  const groupCasesButton=button("Group reports",()=>openCases(true));
+  document.querySelector("#moderatorDashboard .mod-tabs").append(staffButton,groupCasesButton);
   for(const d of [inbox,thread,flag,review]){
     d.querySelector("[data-exit]").onclick=()=>d.close();
   }
@@ -8789,8 +8792,10 @@ setTimeout(() => {
       reported.add(n);if(reportId===n)flag.close();note.textContent="Report sent for staff review.";draw(c,"poll");
     }catch(e){if(valid(c)&&reportId===n){id("bxFlagNote").textContent=e.message;id("bxFlagSend").disabled=false;}}
   };
-  function openCases(){
+  function openCases(groups=false){
     sync();if(!ok()||!staffAccess)return;
+    groupReview=groups;
+    id("bxReviewTitle").textContent=groups?"Group reports":"DM reports";
     review.showModal();void loadCases();
   }
   id("bxCaseRefresh").onclick=()=>loadCases();
@@ -8798,19 +8803,22 @@ setTimeout(() => {
   async function loadCases(){
     if(!ok()||!staffAccess||!review.open)return;
     const v=++caseVersion;
+    const group=groupReview;
+    const kind=group?"group_ban":"dm_ban";
+    const labelType=group?"Group chat":"DM";
     const validCase=()=>v===caseVersion&&ok()&&staffAccess&&review.open;
     const panel=id("bxCases"),status=id("bxCaseNote");
     panel.replaceChildren();status.textContent="Loading reports…";
     try{
-      const data=await rpc("get_staff_dm_reports");
+      const data=await rpc(group?"get_staff_group_reports":"get_staff_dm_reports");
       if(!validCase())return;
-      status.textContent=data.length?"Only reported messages appear here.":"No pending DM reports available to you.";
+      status.textContent=data.length?(group?"A group chat ban stops posting in ALL groups. Use Resolve or Dismiss to close a report without a ban.":"Only reported messages appear here."):"No pending reports available to you.";
       for(const r of data){
         const card=create("section","","bx-case");
         card.append(create("strong","@"+r.username+" · "+r.reason),
-          create("div","Report #"+r.report_id+" · "+when(r.reported_at),"bx-sub"),create("div",r.message,"bx-text"));
+          create("div",(group?r.group_name+" · Group #"+r.group_id+" · ":"")+"Report #"+r.report_id+" · "+when(r.reported_at),"bx-sub"),create("div",r.message,"bx-text"));
         const controls=create("div","","bx-line"),select=create("select");
-        select.setAttribute("aria-label","DM ban duration");
+        select.setAttribute("aria-label",labelType+" ban duration");
         for(const [mins,label] of [[5,"5 minutes"],[15,"15 minutes"],[60,"1 hour"],[360,"6 hours"],[720,"12 hours"],[1440,"1 day"],[4320,"3 days"],[10080,"7 days"],[20160,"14 days"],[43200,"30 days"],["custom","Custom minutes"],[0,"Permanent"]]){
           const opt=create("option",label);opt.value=mins;select.append(opt);
         }
@@ -8818,26 +8826,26 @@ setTimeout(() => {
         async function act(action){
           if(!validCase())return;
           let duration=null;
-          if(action==="dm_ban"){
+          if(action===kind){
             if(select.value==="custom"){
               const raw=prompt("Duration in minutes (1 to 525600)");
               if(raw===null)return;
               duration=Number(raw);
               if(!Number.isInteger(duration)||duration<1||duration>525600){msg.textContent="Invalid duration.";return;}
             }else duration=Number(select.value);
-            if(duration===0&&prompt("Type BAN to permanently disable DMs for @"+r.username)!=="BAN")return;
+            if(duration===0&&prompt("Type BAN to permanently restrict "+(group?"posting in ALL groups":"DMs")+" for @"+r.username)!=="BAN")return;
           }
-          const label=action==="dm_ban"?"Restrict DMs for @"+r.username+(duration===0?" permanently":" for "+duration+" minutes"):
-            action==="dismiss"?"Dismiss report #"+r.report_id:"Resolve report #"+r.report_id+" without a DM ban";
+          const label=action===kind?"Restrict "+(group?"posting in ALL groups":"DMs")+" for @"+r.username+(duration===0?" permanently":" for "+duration+" minutes"):
+            action==="dismiss"?"Dismiss report #"+r.report_id:"Resolve report #"+r.report_id+" without a ban";
           if(!confirm(label+"?"))return;
           const inputs=controls.querySelectorAll("button,select");
           inputs.forEach(x=>x.disabled=true);msg.textContent="Saving…";
           try{
-            await rpc("manage_dm_report",{target_report:r.report_id,chosen_action:action,duration_minutes:duration});
+            await rpc(group?"manage_group_report":"manage_dm_report",{target_report:r.report_id,chosen_action:action,duration_minutes:duration});
             if(validCase()){await loadCases();if(bannedUsersPageOpen)void loadBannedUsers();}
           }catch(e){if(validCase()){msg.textContent=e.message;inputs.forEach(x=>x.disabled=false);}}
         }
-        controls.append(button("Dismiss",()=>act("dismiss")),button("Resolve",()=>act("resolve")),select,button("DM ban",()=>act("dm_ban"),"danger"));
+        controls.append(button("Dismiss",()=>act("dismiss")),button("Resolve",()=>act("resolve")),select,button(labelType+" ban",()=>act(kind),"danger"));
         card.append(controls,msg);panel.append(card);
       }
     }catch(e){if(validCase())status.textContent=e.message;}
@@ -8857,6 +8865,579 @@ setTimeout(() => {
   setInterval(()=>{if(!document.hidden&&valid(conversation))void fetchPage(conversation);},5000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(valid(conversation))void fetchPage(conversation);}});
   sync();
+})();
+</script>
+<!-- BLAXK groups -->
+<style>
+.bg-shell[open]{height:min(730px,91dvh);width:min(720px,96vw)}
+.bg-shell .bx-scroll{flex:1;overscroll-behavior:contain}
+.bg-shell .bx-head{gap:7px}
+.bg-shell .bg-flex{flex:1;min-width:110px}
+.bg-shell .bg-flex strong{display:block;overflow-wrap:anywhere}
+.bg-shell .bg-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:13px 0;border-bottom:1px solid var(--border)}
+.bg-shell .bg-tabs{padding:10px 14px;gap:6px}
+.bg-shell .bg-tabs button[aria-pressed=true]{background:var(--accent);color:white}
+.bg-shell .bg-info{padding:10px 16px;background:var(--card);font-size:13px;line-height:1.45}
+.bg-shell input{flex:1;min-width:115px}
+.bg-shell input[type=file]{width:100%;margin-bottom:6px}
+.bg-shell .bg-pic{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;background:#493086;color:white;font-weight:bold;border-radius:13px;overflow:hidden}
+.bg-pic img{width:100%;height:100%;object-fit:cover}
+.bg-shell .bg-tag{font-size:11px;font-weight:bold;background:#3d3160;color:#eadfff;border-radius:8px;padding:4px 8px}
+.bg-shell .bg-site{background:#ffdc89;color:#271705}
+.bg-shell .bg-actions{display:flex;gap:5px;flex-wrap:wrap}
+.bg-shell .bg-post{display:flex;align-items:flex-start;gap:9px;margin:14px 0}
+.bg-shell .bg-post .bx-bubble{margin:0}
+.bg-shell .bg-mine{justify-content:flex-end}
+.bg-shell .bg-author{margin-bottom:6px;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#bgFeed{overflow-anchor:none}
+#bgFlag{padding:20px;width:min(92vw,430px)}
+#bgFlag select{margin:10px 0}
+#bgMain[hidden],#bgLookup[hidden]{display:none!important}
+#bgMain .bx-badge+span{margin-left:4px}
+@media(max-width:520px){
+ .bg-shell[open]{height:94dvh}
+ .bg-shell .bx-head{padding:10px}
+ .bg-shell .bx-head h2{font-size:16px}
+ .bg-shell .bx-scroll{padding:10px}
+ .bg-shell .bg-tabs button{padding:8px;font-size:13px}
+}
+</style>
+<dialog id="bgLobby" class="bxd bg-shell" aria-labelledby="bgTitle">
+  <div class="bx-head"><h2 id="bgTitle">Groups</h2><button id="bgRefresh">Refresh</button><button data-close>Close</button></div>
+  <div class="bx-line bg-tabs" id="bgNav">
+    <button data-page="mine">My groups</button><button data-page="in">Invites</button>
+    <button data-page="out">Sent</button><button data-page="new">Create</button>
+    <button data-page="search" id="bgLookup" hidden>Owner search</button>
+  </div>
+  <div class="bg-info">Messages stay saved. Members can read from the time they join. The website owner can find groups and join for moderation. Reported messages are shared with staff.</div>
+  <div class="bx-status" id="bgStatus" role="status"></div>
+  <div class="bx-scroll" id="bgList"></div>
+</dialog>
+<dialog id="bgRoom" class="bxd bg-shell" aria-labelledby="bgRoomTitle">
+  <div class="bx-head"><div id="bgCover"></div><h2 id="bgRoomTitle"></h2><button id="bgMembers">Members</button><button data-close>Back</button></div>
+  <div class="bx-status bx-sub" id="bgRoomStatus"></div>
+  <div class="bx-scroll" id="bgFeed" tabindex="0" aria-label="Group messages">
+    <button hidden id="bgOlder">Load older messages</button><div id="bgPosts"></div>
+  </div>
+  <button id="bgJump" hidden class="primary">New messages ↓</button>
+  <div class="bx-status" id="bgNote" role="status"></div>
+  <form class="bx-compose" id="bgComposer"><div class="bx-line">
+    <textarea id="bgDraft" aria-label="Group message" rows="2" maxlength="2000" required placeholder="Write a group message…"></textarea>
+    <button class="primary" id="bgSend">Send</button>
+  </div><div class="bx-sub">Enter sends · Shift + Enter adds a line</div></form>
+</dialog>
+<dialog id="bgTools" class="bxd bg-shell" aria-labelledby="bgToolsTitle">
+  <div class="bx-head"><h2 id="bgToolsTitle">Group settings</h2><button data-close>Done</button></div>
+  <div class="bx-line bg-tabs" id="bgOptions"></div>
+  <div class="bx-status" id="bgFeedback" role="status"></div><div class="bx-scroll" id="bgOptionsList"></div>
+</dialog>
+<dialog id="bgFlag" class="bxd" aria-labelledby="bgFlagTitle">
+  <h2 id="bgFlagTitle">Report group message</h2>
+  <p>Staff will receive this message, the sender’s username and the group name. This report doesn’t share the rest of the conversation.</p>
+  <select id="bgReason" aria-label="Report reason"></select>
+  <div id="bgFlagStatus" class="bx-status" role="status"></div>
+  <div class="bx-line"><button data-close>Cancel</button><button class="danger" id="bgSubmitReport">Send report</button></div>
+</dialog>
+<script>
+(()=>{
+  "use strict";
+  const $=id=>document.getElementById(id);
+  function make(tag,text="",cls=""){
+    const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;
+  }
+  function btn(label,fn,cls=""){
+    const b=make("button",label,cls);b.type="button";b.onclick=fn;return b;
+  }
+  const when=v=>new Date(v).toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"});
+  const roles={owner:"Group owner",admin:"Group admin",member:"Member",former_member:"Former member"};
+  const lobby=$("bgLobby"),room=$("bgRoom"),tools=$("bgTools"),flag=$("bgFlag");
+  const list=$("bgList"),status=$("bgStatus"),nav=$("bgNav"),feed=$("bgFeed"),posts=$("bgPosts"),draft=$("bgDraft");
+  const feedback=$("bgFeedback"),options=$("bgOptionsList"),note=$("bgNote"),older=$("bgOlder"),jump=$("bgJump");
+  const main=btn("Groups",()=>openLobby("mine"),"primary");main.id="bgMain";
+  const unseen=make("span","","bx-badge"),incoming=make("span","","bx-badge");
+  main.append(unseen,incoming);$("bxOpenFriends").after(main);
+  const lookup=btn("Group search",()=>openLobby("search"));
+  document.querySelector("#moderatorDashboard .mod-tabs").append(lookup);
+  for(const d of [lobby,room,tools,flag])d.querySelector("[data-close]").onclick=()=>d.close();
+  $("bgReason").innerHTML=$("bxFlagReason").innerHTML;
+  let uid=null,version=0,loadId=0,viewId=0,settingsId=0,isOwner=false,restricted=false;
+  let page="mine",groups=[],invites=[],session=null,flagged=null,readTimer,refreshing=false;
+  const reported=new Set(),pictures=new Map();
+  const activeId=()=>supabaseClient && currentUser && launchScope!=="account" &&
+    !document.body.classList.contains("site-banned") ? currentUser.id:null;
+  const ok=()=>uid!==null && activeId()===uid;
+  const live=c=>!!c && c===session && room.open && ok();
+  function tell(out,e){out.textContent=e?.message||"Could not complete this action. Please refresh.";}
+  async function rpc(name,args={}){
+    const {data,error}=await supabaseClient.rpc(name,args);
+    if(error)throw error;return data;
+  }
+  async function pagesOf(name,key,order=key){
+    let all=[];const token=version;
+    for(let start=0;;start+=100){
+      const {data,error}=await supabaseClient.rpc(name).order(order,{ascending:false}).order(key).range(start,start+99);
+      if(token!==version||!ok())throw Error("Account changed");
+      if(error)throw error;all.push(...data);
+      if(data.length<100)return all;
+    }
+  }
+  function revokePic(key){
+    const entry=pictures.get(key);if(entry?.url)URL.revokeObjectURL(entry.url);pictures.delete(key);
+  }
+  function picture(g){
+    const frame=make("span",(g.group_name||"?").slice(0,1).toUpperCase(),"bg-pic");
+    const path=g.avatar_url;if(!path||path!==g.group_id+"/avatar.jpg")return frame;
+    if(!pictures.has(path)){
+      const entry={};
+      pictures.set(path,entry);
+      entry.request=supabaseClient.storage.from("blaxk-group-avatars").download(path).then(({data,error})=>{
+        if(error||!data)throw Error("Picture unavailable");
+        if(entry!==pictures.get(path))return;
+        entry.url=URL.createObjectURL(data);return entry.url;
+      }).catch(()=>{if(entry===pictures.get(path))pictures.delete(path);});
+    }
+    pictures.get(path).request.then(url=>{
+      if(!url||!frame.isConnected)return;
+      const img=new Image();img.alt="";img.src=url;frame.replaceChildren(img);
+    });
+    return frame;
+  }
+  function row(title,detail){
+    const box=make("div","","bg-line"),text=make("div","","bg-flex"),actions=make("div","","bg-actions");
+    text.append(make("strong",title),make("div",detail,"bx-sub"));box.append(text,actions);
+    return {box,actions};
+  }
+  function resetRoom(){
+    clearTimeout(readTimer);session=null;flagged=null;settingsId++;
+    for(const d of [flag,tools,room])if(d.open)d.close();
+    for(const n of [posts,options,$("bgCover"),$("bgOptions"),$("bgRoomTitle"),$("bgRoomStatus"),note,feedback])n.replaceChildren();
+    draft.value="";older.hidden=jump.hidden=true;
+  }
+  function sync(){
+    const next=activeId();
+    if(next===uid)return;
+    version++;loadId++;viewId++;uid=next;refreshing=false;
+    resetRoom();if(lobby.open)lobby.close();
+    for(const key of pictures.keys())revokePic(key);
+    reported.clear();list.replaceChildren();groups=[];invites=[];isOwner=false;
+    main.hidden=!uid;main.disabled=!uid;
+    lookup.hidden=$("bgLookup").hidden=true;
+    status.textContent="";updateBadges();
+    if(uid)void refresh();
+  }
+  function updateBadges(){
+    const total=groups.reduce((n,g)=>n+Number(g.unread_count),0);
+    const count=invites.filter(i=>i.direction==="received").length;
+    unseen.hidden=!total;incoming.hidden=!count;
+    unseen.textContent=total+" unread";incoming.textContent=count+(count===1?" invite":" invites");
+    nav.querySelector('[data-page="in"]').textContent="Invites ("+count+")";
+    nav.querySelector('[data-page="out"]').textContent="Sent ("+(invites.length-count)+")";
+    nav.querySelector('[data-page="new"]').disabled=restricted;
+  }
+  async function refresh(){
+    if(!ok())return;
+    const key=++loadId;refreshing=true;
+    try{
+      const [mine,pending,role]=await Promise.all([
+        pagesOf("get_my_groups","group_id","created_at"),pagesOf("get_group_invites","invite_id","invited_at"),
+        supabaseClient.from("blaxk_roles").select("role").eq("user_id",uid).maybeSingle()
+      ]);
+      if(!ok()||key!==loadId)return;
+      isOwner=!role.error&&role.data?.role==="owner";
+      lookup.hidden=$("bgLookup").hidden=!isOwner;
+      if(!isOwner && page==="search")page="mine";
+      groups=mine;invites=pending;
+      const paths=new Set(mine.map(g=>g.avatar_url));
+      for(const path of pictures.keys())if(!paths.has(path))revokePic(path);
+      updateBadges();
+      if(session){
+        const current=groups.find(g=>g.group_id===session.id);
+        if(!current){resetRoom();status.textContent="You no longer have access to this group.";}
+        else{
+          if(current.my_role!==session.group.my_role && tools.open)tools.close();
+          session.group=current;roomHeader(session);
+        }
+      }
+      if(lobby.open && !["new","search"].includes(page))drawList();
+    }catch(e){if(key===loadId&&ok())tell(status,e);}
+    finally{if(key===loadId)refreshing=false;}
+  }
+  function openLobby(which){
+    sync();if(!ok()||lobby.open)return;
+    lobby.showModal();switchPage(which);void refresh();
+  }
+  lobby.onclose=()=>{if(!lobby.open){viewId++;resetRoom();list.replaceChildren();status.textContent="";}};
+  function switchPage(which){
+    page=which;viewId++;list.replaceChildren();status.textContent="";
+    for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));
+    if(page==="new")showCreate();
+    else if(page==="search"&&isOwner)showSearch();
+    else drawList();
+  }
+  for(const b of nav.children)b.onclick=()=>switchPage(b.dataset.page);
+  $("bgRefresh").onclick=()=>{status.textContent="";if(page==="search")switchPage(page);void refresh();};
+  async function act(control,out,work){
+    if(!ok()||control.disabled)return;
+    const key=version;control.disabled=true;out.textContent="Working…";
+    try{const result=await work();if(key===version&&ok())out.textContent=result||"";}
+    catch(e){if(key===version&&ok())tell(out,e);}
+    finally{if(key===version)control.disabled=false;}
+  }
+  function drawList(){
+    const before=list.scrollTop;list.replaceChildren();
+    if(page==="mine"){
+      for(const g of groups){
+        const {box,actions}=row(g.group_name,roles[g.my_role]+" · "+g.member_count+" members");
+        box.prepend(picture(g));
+        if(Number(g.unread_count))actions.append(make("span",g.unread_count+" unread","bx-badge"));
+        actions.append(btn("Open",()=>openRoom(g),"primary"));list.append(box);
+      }
+      if(!groups.length)list.textContent="No groups yet. Create one or check Invites.";
+    }else{
+      const received=page==="in";
+      for(const i of invites.filter(i=>i.direction===(received?"received":"sent"))){
+        const {box,actions}=row(i.group_name,(received?"From @"+i.sender_name:"To @"+i.receiver_name)+" · "+when(i.invited_at));
+        for(const action of received?["accept","decline"]:["cancel"]){
+          const b=btn(action[0].toUpperCase()+action.slice(1),()=>act(b,status,async()=>{
+            const msg=await rpc("manage_group_invite",{invite_id:i.invite_id,chosen_action:action});
+            if(!ok()||!b.isConnected)return;
+            if(action==="accept")switchPage("mine");
+            await refresh();return msg;
+          }),action==="accept"?"primary":"");
+          if(action==="accept")b.disabled=restricted;
+          actions.append(b);
+        }
+        list.append(box);
+      }
+      if(!list.children.length)list.textContent="No pending invitations.";
+    }
+    list.scrollTop=before;
+  }
+  function field(parent,label,caption,handler,value=""){
+    const form=make("form","","bg-line"),input=make("input"),submit=make("button",caption,"primary");
+    input.maxLength=40;input.placeholder=label;input.setAttribute("aria-label",label);input.value=value;
+    form.append(input,submit);form.onsubmit=e=>{e.preventDefault();handler(input.value.trim(),submit);};
+    parent.append(form);return input;
+  }
+  function showCreate(){
+    field(list,"Group name (2 to 40 characters)","Create group",(text,b)=>act(b,status,async()=>{
+      if(text.length<2)throw Error("Use at least two characters.");
+      const id=await rpc("create_blaxk_group",{group_name:text});
+      if(!b.isConnected||!ok())return;
+      switchPage("mine");await refresh();
+      const g=groups.find(g=>g.group_id===id);
+      if(g&&lobby.open&&!room.open)openRoom(g);
+      return "Group created.";
+    })).focus();
+    list.append(make("p","You’ll be the group owner. Invite friends from Members after creating the group.","bx-sub"));
+  }
+  function showSearch(){
+    if(!isOwner)return;
+    const view=viewId;let serial=0;
+    const results=make("div");
+    const input=field(list,"Group name or ID","Search",()=>search(0));input.maxLength=100;
+    list.append(make("p","Owner moderation search. Joining posts a notice and records your entry. You can only read messages sent after joining.","bx-sub"),results);
+    async function search(offset){
+      const n=++serial;results.replaceChildren();status.textContent="Searching…";
+      try{
+        const data=await rpc("owner_search_groups",{search_text:input.value.trim(),page_offset:offset});
+        if(n!==serial||view!==viewId||!ok()||!isOwner)return;
+        status.textContent=data.length?"":"No groups found.";
+        for(const g of data){
+          const {box,actions}=row(g.group_name+" · #"+g.group_id,"Owner @"+g.owner_username+" · "+g.member_count+" members · "+g.pending_reports+" pending reports · "+when(g.created_at));
+          const b=btn(g.already_joined?"Open":"Join for moderation",()=>{
+            if(!g.already_joined&&!confirm("Join "+g.group_name+" for moderation? Your entry will be visible and logged."))return;
+            void act(b,status,async()=>{
+              if(!g.already_joined)await rpc("owner_join_group",{target_group:g.group_id});
+              if(view!==viewId||!ok())return;
+              await refresh();
+              if(view!==viewId||!ok())return;
+              const group=groups.find(x=>x.group_id===g.group_id);
+              if(!group)throw Error("Refresh the group list.");
+              switchPage("mine");openRoom(group);
+            });
+          });
+          b.disabled=!g.already_joined&&restricted;
+          actions.append(b);results.append(box);
+        }
+        if(offset)results.append(btn("Previous",()=>search(offset-50)));
+        if(data.length===50)results.append(btn("Next",()=>search(offset+50)));
+      }catch(e){if(view===viewId&&n===serial)tell(status,e);}
+    }
+    void search(0);
+  }
+  function roomHeader(c){
+    $("bgRoomTitle").textContent=c.group.group_name;
+    $("bgCover").replaceChildren(picture(c.group));
+    $("bgRoomStatus").textContent=roles[c.group.my_role]+" · "+c.group.member_count+" members · "+
+      (restricted?"Read only":c.members.some(m=>m.website_owner)?"Website owner is a member":"Saved group chat");
+  }
+  function compose(c){
+    if(!live(c))return;
+    draft.disabled=$("bgSend").disabled=restricted||c.sending||!c.ready;
+    draft.placeholder=restricted?"Group messaging restricted":"Write a group message…";
+  }
+  function openRoom(g){
+    if(!ok()||room.open)return;
+    resetRoom();
+    const c={id:g.group_id,group:g,posts:new Map(),members:[],ready:false,more:false,loading:false,sending:false,read:0};
+    session=c;room.showModal();roomHeader(c);compose(c);note.textContent="Loading messages…";
+    void fetchMembers(c).catch(()=>{});void messages(c);
+  }
+  room.onclose=()=>{if(!room.open){resetRoom();if(ok())void refresh();}};
+  async function fetchMembers(c){
+    const data=await rpc("get_group_members",{target_group:c.id});
+    if(!live(c))return;
+    const before=c.members.find(x=>x.website_owner)?.user_id;
+    c.members=data;roomHeader(c);
+    if(c.ready && before!==data.find(x=>x.website_owner)?.user_id)paint(c,"update");
+  }
+  function paint(c,mode){
+    const y=feed.scrollTop,h=feed.scrollHeight,near=h-feed.clientHeight-y<45;
+    const oldTail=posts.lastElementChild?.dataset.n;
+    const siteOwners=new Set(c.members.filter(r=>r.website_owner).map(r=>r.user_id));
+    const items=[...c.posts.values()].sort((a,b)=>a.message_id-b.message_id);
+    const frag=document.createDocumentFragment();
+    for(const m of items){
+      const mine=m.sender_id===uid;
+      const box=make("article","","bg-post"+(mine?" bg-mine":""));
+      box.dataset.n=String(m.message_id);
+      const bubble=make("div","","bx-bubble"+(mine?" bx-own":""));
+      const author=make("div","","bg-author");
+      author.append(make("strong","@"+m.username));
+      if(siteOwners.has(m.sender_id))author.append(make("span","Website Owner","bg-tag bg-site"));
+      if(m.group_role!=="member")author.append(make("span",roles[m.group_role]||"Member","bg-tag"));
+      const meta=make("div",when(m.created_at),"bx-meta");
+      if(!mine){
+        if(reported.has(m.message_id))meta.append(make("span","Reported"));
+        else meta.append(btn("Report",()=>openReport(c,m)));
+        box.append(createAvatar(m,m.sender_id,32));
+      }
+      bubble.append(author,make("div",m.message,"bx-text"),meta);box.append(bubble);frag.append(box);
+    }
+    if(!items.length)frag.append(make("p","No messages since you joined. Say hello!","bx-sub"));
+    posts.replaceChildren(frag);older.hidden=!c.more;
+    if(mode==="older")feed.scrollTop=y+feed.scrollHeight-h;
+    else if(mode==="first"||mode==="sent"||near)bottom();
+    else if(posts.lastElementChild?.dataset.n!==oldTail)jump.hidden=false;
+    checkRead();
+  }
+  async function messages(c,mode="poll"){
+    if(!live(c))return;
+    if(c.loading){if(mode==="sent")c.reload=true;return;}
+    c.loading=true;older.disabled=true;
+    let before=mode==="older"?Number(posts.firstElementChild?.dataset.n):null;
+    try{
+      let changed=!c.ready;
+      const first=!c.ready;
+      const rows=[];
+      while(true){
+        const data=await rpc("get_group_messages",{target_group:c.id,before_id:before});
+        if(!live(c))return;
+        rows.push(...data);
+        if(first||mode==="older"){c.more=data.length===50;break;}
+        if(data.length<50||!c.posts.size||data.some(m=>c.posts.has(m.message_id)))break;
+        const next=data[data.length-1].message_id;
+        if(next===before)break;before=next;
+      }
+      for(const r of rows){
+        const prev=c.posts.get(r.message_id);
+        if(!prev||prev.username!==r.username||prev.group_role!==r.group_role||prev.avatar_url!==r.avatar_url)changed=true;
+        c.posts.set(r.message_id,r);
+      }
+      if(first)note.textContent="";
+      c.ready=true;compose(c);
+      if(changed||mode!=="poll")paint(c,first?"first":mode);
+      else checkRead();
+    }catch(e){
+      if(!live(c))return;
+      c.posts.clear();c.ready=false;posts.replaceChildren();older.hidden=jump.hidden=true;compose(c);
+      if(flag.open)flag.close();if(tools.open)tools.close();tell(note,e);
+      if(/access denied|suspended|not a group member/i.test(e.message)){resetRoom();tell(status,e);void refresh();}
+    }finally{
+      c.loading=false;
+      if(live(c)){older.disabled=false;if(c.reload){c.reload=false;void messages(c,"sent");}}
+    }
+  }
+  older.onclick=()=>messages(session,"older");
+  function bottom(){feed.scrollTop=feed.scrollHeight;jump.hidden=true;checkRead();}
+  jump.onclick=bottom;
+  function checkRead(){
+    clearTimeout(readTimer);const c=session;
+    if(feed.scrollHeight-feed.scrollTop-feed.clientHeight<12)jump.hidden=true;
+    readTimer=setTimeout(async()=>{
+      if(!live(c)||flag.open||tools.open||document.hidden||!document.hasFocus()||c.marking||
+        feed.scrollHeight-feed.scrollTop-feed.clientHeight>12)return;
+      const last=Number(posts.lastElementChild?.dataset.n);
+      if(!last||c.read>=last)return;
+      c.marking=true;
+      try{
+        await rpc("mark_group_read",{target_group:c.id,last_message_id:last});
+        if(live(c)){c.read=last;void refresh();}
+      }catch(e){if(live(c))tell(note,e);}
+      finally{c.marking=false;}
+    },450);
+  }
+  feed.addEventListener("scroll",checkRead);window.addEventListener("focus",checkRead);
+  draft.onkeydown=e=>{
+    if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$("bgSend").disabled)$("bgComposer").requestSubmit();}
+  };
+  $("bgComposer").onsubmit=async e=>{
+    e.preventDefault();const c=session;
+    if(!live(c)||!c.ready||restricted||c.sending)return;
+    const text=draft.value.trim();if(!text||text.length>2000){note.textContent="Enter 1 to 2,000 characters.";return;}
+    c.sending=true;compose(c);note.textContent="Sending…";
+    try{
+      await rpc("send_group_message",{target_group:c.id,message_text:text});
+      if(!live(c))return;
+      draft.value="";note.textContent="";await messages(c,"sent");
+    }catch(err){if(live(c))tell(note,err);}
+    finally{c.sending=false;if(live(c)){compose(c);draft.focus();}}
+  };
+  function openReport(c,m){
+    if(!live(c)||m.sender_id===uid)return;
+    flagged=m.message_id;$("bgReason").value="";$("bgFlagStatus").textContent="";
+    $("bgSubmitReport").disabled=false;flag.showModal();
+  }
+  flag.onclose=()=>{if(!flag.open){flagged=null;checkRead();}};
+  $("bgSubmitReport").onclick=()=>{
+    const c=session,n=flagged,reason=$("bgReason").value;
+    if(!live(c)||!flag.open||!n)return;
+    void act($("bgSubmitReport"),$("bgFlagStatus"),async()=>{
+      if(!reason)throw Error("Choose a reason first.");
+      await rpc("report_group_message",{target_message:n,report_reason:reason});
+      if(!live(c))return;
+      reported.add(n);if(n===flagged)flag.close();note.textContent="Report submitted for staff review.";paint(c,"update");
+    });
+  };
+  $("bgMembers").onclick=()=>{
+    if(!live(session))return;
+    tools.showModal();void showTools("Members");
+  };
+  tools.onclose=()=>{if(!tools.open){settingsId++;options.replaceChildren();feedback.textContent="";checkRead();}};
+  async function showTools(section){
+    const c=session;if(!live(c)||!tools.open)return;
+    const v=++settingsId;
+    const current=()=>live(c)&&tools.open&&v===settingsId;
+    options.replaceChildren();$("bgOptions").replaceChildren();feedback.textContent="Loading…";
+    try{
+      await fetchMembers(c);if(!current())return;
+      const member=c.members.find(m=>m.user_id===uid);
+      if(!member)throw Error("Group access denied");
+      const owner=member.group_role==="owner",edit=!restricted&&(owner||member.group_role==="admin");
+      const choices=edit?["Members","Invite","Customize"]:["Members"];
+      if(!choices.includes(section))section="Members";
+      for(const name of choices){
+        const b=btn(name,()=>showTools(name));b.setAttribute("aria-pressed",String(name===section));$("bgOptions").append(b);
+      }
+      feedback.textContent="";
+      if(section==="Invite"){
+        const friends=await pagesOf("get_blaxk_friends","friendship_id","requested_at");
+        if(!current())return;
+        for(const f of friends.filter(x=>x.friendship_status==="friends"&&!c.members.some(m=>m.user_id===x.user_id))){
+          const {box,actions}=row("@"+f.username,"Friend");
+          box.prepend(createAvatar(f,f.user_id,36));
+          const b=btn("Invite",()=>act(b,feedback,async()=>{
+            if(!current())return;
+            const result=await rpc("invite_blaxk_group",{target_group:c.id,target_user:f.user_id});
+            if(current()){actions.replaceChildren(make("span","Sent","bg-tag"));void refresh();}
+            return result;
+          }),"primary");
+          actions.append(b);options.append(box);
+        }
+        if(!options.children.length)options.textContent="No other friends available to invite.";
+        return;
+      }
+      if(section==="Customize"){
+        field(options,"Group name","Rename",(name,b)=>act(b,feedback,async()=>{
+          if(!current())return;
+          const result=await rpc("rename_blaxk_group",{target_group:c.id,new_name:name});
+          if(current())await refresh();return result;
+        }),c.group.group_name);
+        const file=make("input");file.type="file";file.accept="image/jpeg,image/png,image/webp";
+        file.setAttribute("aria-label","Group picture");
+        const save=btn("Save picture",()=>act(save,feedback,async()=>{
+          const blob=await jpeg(file.files[0]);if(!current())return;
+          const path=c.id+"/avatar.jpg";
+          const {error}=await supabaseClient.storage.from("blaxk-group-avatars").upload(path,blob,
+            {upsert:true,contentType:"image/jpeg",cacheControl:"0"});
+          if(error)throw error;
+          if(!live(c))return;
+          await rpc("save_group_avatar",{target_group:c.id});
+          if(live(c)){revokePic(path);await refresh();}
+          return "Group picture saved.";
+        }),"primary");
+        options.append(make("h3","Group picture"),make("p","JPG, PNG or WebP up to 2 MB. The center is cropped to a square.","bx-sub"),file,save);
+        return;
+      }
+      function action(m,label,choice){
+        const b=btn(label,()=>{
+          if(!current())return;
+          const question=choice==="leave"?"Leave this group? You will need a new invitation to return.":
+            choice==="transfer"?"Transfer ownership to @"+m.username+"? You will become an admin.":label+" @"+m.username+"?";
+          if(!confirm(question))return;
+          void act(b,feedback,async()=>{
+            const message=await rpc("manage_group_member",{target_group:c.id,target_user:m.user_id,chosen_action:choice});
+            if(!live(c))return;
+            if(choice==="leave"){resetRoom();status.textContent=message;void refresh();return;}
+            if(choice==="transfer")c.group.my_role="admin";
+            await refresh();if(!current())return;
+            await showTools("Members");void messages(c);
+            return message;
+          });
+        },["kick","leave"].includes(choice)?"danger":"");
+        return b;
+      }
+      for(const m of c.members){
+        const {box,actions}=row("@"+m.username+(m.user_id===uid?" (you)":""),roles[m.group_role]+" · Joined "+when(m.joined_at));
+        box.prepend(createAvatar(m,m.user_id,36));
+        if(m.website_owner)actions.append(make("span","Website Owner","bg-tag bg-site"));
+        if(m.user_id===uid){
+          if(!owner)actions.append(action(m,"Leave","leave"));
+        }else if(edit&&m.group_role!=="owner"){
+          if(owner){
+            actions.append(m.group_role==="admin"?action(m,"Demote","demote"):action(m,"Promote","promote"),action(m,"Transfer ownership","transfer"));
+          }
+          if(owner||m.group_role==="member")actions.append(action(m,"Remove","kick"));
+        }
+        options.append(box);
+      }
+      if(owner)options.append(make("p","Transfer ownership before leaving. You need another member to take over.","bx-sub"));
+    }catch(e){if(current())tell(feedback,e);}
+  }
+  async function jpeg(file){
+    if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2097152)
+      throw Error("Select a JPG, PNG or WebP up to 2 MB.");
+    const bitmap=await createImageBitmap(file);
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
+    const ctx=canvas.getContext("2d"),s=Math.min(bitmap.width,bitmap.height);
+    ctx.fillStyle="#211538";ctx.fillRect(0,0,512,512);
+    ctx.drawImage(bitmap,(bitmap.width-s)/2,(bitmap.height-s)/2,s,s,0,0,512,512);bitmap.close();
+    const fileData=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.88));
+    if(!fileData||fileData.size>2097152)throw Error("Unable to convert this image.");
+    return fileData;
+  }
+  function poll(){
+    sync();if(!ok()||document.hidden)return;
+    if(!refreshing)void refresh();
+    if(live(session))void fetchMembers(session).catch(()=>{});
+  }
+  window.addEventListener("blaxk-group-state",e=>{
+    const changed=restricted!==e.detail;restricted=e.detail;
+    sync();updateBadges();
+    if(changed&&tools.open)tools.close();
+    if(live(session)){roomHeader(session);compose(session);}
+    if(changed&&lobby.open)switchPage("mine");
+  });
+  const priorUser=applyUser;
+  applyUser=function(...args){const result=priorUser(...args);sync();return result;};
+  const priorAccess=setGameAccess;
+  setGameAccess=function(...args){const result=priorAccess(...args);sync();return result;};
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  setInterval(poll,15000);
+  setInterval(()=>{if(live(session)&&!document.hidden)void messages(session);},5000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(live(session))void messages(session);}});
+  main.hidden=lookup.hidden=true;main.disabled=true;sync();
 })();
 </script>
 </body>
