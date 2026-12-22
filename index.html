@@ -8889,6 +8889,13 @@ setTimeout(() => {
 .bg-shell .bg-post .bx-bubble{margin:0}
 .bg-shell .bg-mine{justify-content:flex-end}
 .bg-shell .bg-author{margin-bottom:6px;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bg-discovery{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.bg-discovery input[type=checkbox]{flex:none;min-width:18px;width:18px;height:18px;accent-color:var(--accent)}
+.bg-discovery textarea{resize:vertical}
+.bg-shell .priority-URGENT{background:#951a40;color:white}
+.bg-shell .priority-HIGH{background:#904208;color:white}
+.bg-shell .bg-flex p{overflow-wrap:anywhere;margin:6px 0;white-space:pre-wrap}
+#bgSafety[hidden],#bgReview[hidden]{display:none!important}
 #bgFeed{overflow-anchor:none}
 #bgFlag{padding:20px;width:min(92vw,430px)}
 #bgFlag select{margin:10px 0}
@@ -8907,6 +8914,9 @@ setTimeout(() => {
   <div class="bx-line bg-tabs" id="bgNav">
     <button data-page="mine">My groups</button><button data-page="in">Invites</button>
     <button data-page="out">Sent</button><button data-page="new">Create</button>
+    <button data-page="discover">ONYX Discover</button>
+    <button data-page="pending">My requests</button>
+    <button data-page="safety" id="bgSafety" hidden>ONYX Safety</button>
     <button data-page="search" id="bgLookup" hidden>Owner search</button>
   </div>
   <div class="bg-info">Messages stay saved. Members can read from the time they join. The website owner can find groups and join for moderation. Reported messages are shared with staff.</div>
@@ -8956,8 +8966,11 @@ setTimeout(() => {
   const main=btn("Groups",()=>openLobby("mine"),"primary");main.id="bgMain";
   const unseen=make("span","","bx-badge"),incoming=make("span","","bx-badge");
   main.append(unseen,incoming);$("bxOpenFriends").after(main);
+  let staff=false,interest="";
+  const safetyBtn=btn("ONYX Safety",()=>openLobby("safety"));
+  safetyBtn.id="bgReview";safetyBtn.hidden=true;
   const lookup=btn("Group search",()=>openLobby("search"));
-  document.querySelector("#moderatorDashboard .mod-tabs").append(lookup);
+  document.querySelector("#moderatorDashboard .mod-tabs").append(lookup,safetyBtn);
   for(const d of [lobby,room,tools,flag])d.querySelector("[data-close]").onclick=()=>d.close();
   $("bgReason").innerHTML=$("bxFlagReason").innerHTML;
   let uid=null,version=0,loadId=0,viewId=0,settingsId=0,isOwner=false,restricted=false;
@@ -9022,6 +9035,7 @@ setTimeout(() => {
     reported.clear();list.replaceChildren();groups=[];invites=[];isOwner=false;
     main.hidden=!uid;main.disabled=!uid;
     lookup.hidden=$("bgLookup").hidden=true;
+    staff=false;interest="";safetyBtn.hidden=$("bgSafety").hidden=true;
     status.textContent="";updateBadges();
     if(uid)void refresh();
   }
@@ -9045,7 +9059,9 @@ setTimeout(() => {
       if(!ok()||key!==loadId)return;
       isOwner=!role.error&&role.data?.role==="owner";
       lookup.hidden=$("bgLookup").hidden=!isOwner;
-      if(!isOwner && page==="search")page="mine";
+      staff=!role.error&&["owner","admin","moderator"].includes(role.data?.role);
+      safetyBtn.hidden=$("bgSafety").hidden=!staff;
+      if((!isOwner&&page==="search")||(!staff&&page==="safety"))switchPage("mine");
       groups=mine;invites=pending;
       const paths=new Set(mine.map(g=>g.avatar_url));
       for(const path of pictures.keys())if(!paths.has(path))revokePic(path);
@@ -9058,7 +9074,7 @@ setTimeout(() => {
           session.group=current;roomHeader(session);
         }
       }
-      if(lobby.open && !["new","search"].includes(page))drawList();
+      if(lobby.open && ["mine","in","out"].includes(page))drawList();
     }catch(e){if(key===loadId&&ok())tell(status,e);}
     finally{if(key===loadId)refreshing=false;}
   }
@@ -9070,12 +9086,14 @@ setTimeout(() => {
   function switchPage(which){
     page=which;viewId++;list.replaceChildren();status.textContent="";
     for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.page===page));
-    if(page==="new")showCreate();
+    list.scrollTop=0;
+    if(["discover","pending","safety"].includes(page))void directory(page);
+    else if(page==="new")showCreate();
     else if(page==="search"&&isOwner)showSearch();
     else drawList();
   }
   for(const b of nav.children)b.onclick=()=>switchPage(b.dataset.page);
-  $("bgRefresh").onclick=()=>{status.textContent="";if(page==="search")switchPage(page);void refresh();};
+  $("bgRefresh").onclick=()=>{status.textContent="";if(["search","discover","pending","safety"].includes(page))switchPage(page);void refresh();};
   async function act(control,out,work){
     if(!ok()||control.disabled)return;
     const key=version;control.disabled=true;out.textContent="Working…";
@@ -9118,6 +9136,124 @@ setTimeout(() => {
     input.maxLength=40;input.placeholder=label;input.setAttribute("aria-label",label);input.value=value;
     form.append(input,submit);form.onsubmit=e=>{e.preventDefault();handler(input.value.trim(),submit);};
     parent.append(form);return input;
+  }
+  const topics=["Gaming","Anime","Music","Sports","Technology","Coding","Art","Studying","Movies","General","Other"];
+  function topicPicker(value,all=false){
+    const select=make("select");
+    select.setAttribute("aria-label",all?"Preferred topic":"Group category");
+    if(all)select.add(new Option("All interests",""));
+    for(const name of topics)select.add(new Option(name,name));
+    select.value=value;return select;
+  }
+  async function directory(mode){
+    const token=viewId;
+    const active=()=>ok()&&token===viewId&&lobby.open;
+    const safety=mode==="safety", discover=mode==="discover";
+    list.append(make("h3",safety?"ONYX · Group safety":discover?"ONYX · Discover groups":"My join requests"));
+    if(safety&&!staff)return;
+    if(discover){
+      const panel=make("div","","bg-line"),picker=topicPicker(interest,true);
+      picker.onchange=()=>{interest=picker.value;switchPage(mode);};
+      panel.append(make("strong","Boost a topic"),picker);
+      list.append(panel,make("p","Ranked by topic, group size and recent joins. Group owners and admins see your username and picture when you request access.","bx-sub"));
+    }
+    if(safety)list.append(make("p","Sorted by pending reports. Review the evidence in Group reports before taking action. Reports alone do not prove a violation.","bx-sub"));
+    const results=make("div");
+    list.append(results);status.textContent="Loading…";
+    try{
+      const [data,pending]=await Promise.all([
+        safety?rpc("onyx_group_safety"):discover?rpc("onyx_discover_groups",{interests:interest?[interest]:[]}):rpc("get_my_group_requests"),
+        discover?rpc("get_my_group_requests"):[]
+      ]);
+      if(!active())return;
+      status.textContent="";
+      const sent=new Set(pending.map(r=>r.group_id));
+      if(safety){
+        const priority=["URGENT","HIGH","MEDIUM","NORMAL"];
+        data.sort((a,b)=>priority.indexOf(a.review_priority)-priority.indexOf(b.review_priority)||b.pending_reports-a.pending_reports);
+      }
+      for(const g of data){
+        if(safety){
+          const {box,actions}=row(g.group_name+" · #"+g.group_id,
+            [g.pending_reports+" pending",g.unique_reporters+" reporters",g.recent_reports+" in 24h",g.threat_reports+" threats",when(g.latest_report)].join(" · "));
+          box.querySelector(".bg-flex").append(make("p",g.recommendation));
+          actions.append(make("span",g.review_priority,"bg-tag priority-"+g.review_priority));results.append(box);continue;
+        }
+        const {box,actions}=row(g.group_name,discover?g.category+" · "+g.member_count+" members":"Requested "+when(g.requested_at));
+        if(discover)box.querySelector(".bg-flex").append(make("p",g.description||""),make("small",g.recommendation_reason||"","bx-sub"));
+        let waiting=!discover||sent.has(g.group_id);
+        function controls(){
+          const action=btn(waiting?"Cancel request":"Request to join",async()=>{
+            if(!active()||action.disabled)return;
+            action.disabled=true;status.textContent="Working…";
+            try{
+              const msg=await rpc(waiting?"cancel_group_request":"request_group_join",{target_group:g.group_id});
+              if(!active())return;
+              status.textContent=msg;waiting=!waiting;
+              if(discover)controls();
+              else{box.remove();if(!results.children.length)results.textContent="No pending requests.";}
+            }catch(e){if(active()){tell(status,e);action.disabled=false;}}
+          },waiting?"":"primary");
+          action.disabled=!waiting&&restricted;
+          actions.replaceChildren();
+          if(waiting)actions.append(make("span","Pending","bg-tag"));
+          actions.append(action);
+        }
+        controls();results.append(box);
+      }
+      if(!data.length)results.textContent=safety?"No groups awaiting review.":discover?"No new groups to recommend yet. Group owners can turn on discovery in Members.":"No pending requests.";
+    }catch(e){if(active())tell(status,e);}
+  }
+  async function groupSettings(c,current){
+    const [g]=await rpc("get_group_discovery_settings",{target_group:c.id});
+    if(!current())return;
+    if(!g)throw Error("Group settings unavailable.");
+    const visible=make("input"),label=make("label","","bg-line"),category=topicPicker(g.category);
+    visible.type="checkbox";visible.checked=g.discoverable;
+    label.append(visible,"Show this group in ONYX Discovery");
+    const desc=make("textarea"),count=make("small","","bx-sub");
+    desc.maxLength=200;desc.rows=4;desc.value=g.description||"";desc.placeholder="What is this group about?";
+    desc.setAttribute("aria-label","Group description");
+    desc.oninput=()=>{count.textContent=desc.value.length+" / 200";};desc.oninput();
+    const save=btn("Save discovery settings",async()=>{
+      if(!current()||save.disabled)return;
+      if(g.discoverable&&!visible.checked&&!confirm("Hide this group and clear all pending join requests?"))return;
+      const enabled=visible.checked;
+      for(const el of [save,visible,category,desc])el.disabled=true;
+      feedback.textContent="Saving…";
+      try{
+        await rpc("update_group_discovery",{target_group:c.id,enable_discovery:enabled,group_category:category.value,group_description:desc.value.trim()});
+        if(current()){g.discoverable=enabled;feedback.textContent=enabled?"Saved. People can request to join.":"Saved. Hidden from discovery.";}
+      }catch(e){if(current())tell(feedback,e);}
+      finally{for(const el of [save,visible,category,desc])el.disabled=false;}
+    },"primary");
+    const form=make("div","","bg-discovery");
+    form.append(label,make("div","Signed-in users may see the name, category, description and member count. Keep personal details out. Joining requires approval. Turning this off clears pending requests.","bx-sub"),make("strong","Category"),category,make("strong","Description"),desc,count,save);
+    options.append(form);
+  }
+  async function incomingRequests(c,current){
+    const requests=await rpc("get_group_requests",{target_group:c.id});
+    if(!current())return;
+    const empty=()=>{if(!options.children.length)options.textContent="No pending join requests.";};
+    for(const r of requests){
+      const {box,actions}=row("@"+r.username,when(r.requested_at));
+      box.prepend(createAvatar(r,r.requester_id,36));
+      for(const choice of ["approve","decline"]){
+        const b=btn(choice==="approve"?"Approve":"Decline",async()=>{
+          if(!current()||b.disabled)return;
+          for(const a of actions.children)a.disabled=true;
+          feedback.textContent="Working…";
+          try{
+            const msg=await rpc("manage_group_request",{target_request:r.request_id,chosen_action:choice});
+            if(!current())return;
+            box.remove();empty();feedback.textContent=msg;void refresh();
+          }catch(e){if(current()){tell(feedback,e);for(const a of actions.children)a.disabled=false;}}
+        },choice==="approve"?"primary":"");
+        actions.append(b);
+      }
+      options.append(box);
+    }
+    empty();
   }
   function showCreate(){
     field(list,"Group name (2 to 40 characters)","Create group",(text,b)=>act(b,status,async()=>{
@@ -9325,12 +9461,15 @@ setTimeout(() => {
       const member=c.members.find(m=>m.user_id===uid);
       if(!member)throw Error("Group access denied");
       const owner=member.group_role==="owner",edit=!restricted&&(owner||member.group_role==="admin");
-      const choices=edit?["Members","Invite","Customize"]:["Members"];
+      const choices=edit?["Members","Invite","Customize","Requests"]:["Members"];
+      if(edit&&owner)choices.push("Discovery");
       if(!choices.includes(section))section="Members";
       for(const name of choices){
         const b=btn(name,()=>showTools(name));b.setAttribute("aria-pressed",String(name===section));$("bgOptions").append(b);
       }
       feedback.textContent="";
+      if(section==="Discovery")return await groupSettings(c,current);
+      if(section==="Requests")return await incomingRequests(c,current);
       if(section==="Invite"){
         const friends=await pagesOf("get_blaxk_friends","friendship_id","requested_at");
         if(!current())return;
@@ -9373,7 +9512,7 @@ setTimeout(() => {
       function action(m,label,choice){
         const b=btn(label,()=>{
           if(!current())return;
-          const question=choice==="leave"?"Leave this group? You will need a new invitation to return.":
+          const question=choice==="leave"?"Leave this group? You will lose access to its message history.":
             choice==="transfer"?"Transfer ownership to @"+m.username+"? You will become an admin.":label+" @"+m.username+"?";
           if(!confirm(question))return;
           void act(b,feedback,async()=>{
@@ -9394,7 +9533,7 @@ setTimeout(() => {
         if(m.website_owner)actions.append(make("span","Website Owner","bg-tag bg-site"));
         if(m.user_id===uid){
           if(!owner)actions.append(action(m,"Leave","leave"));
-        }else if(edit&&m.group_role!=="owner"){
+        }else if(edit&&!m.website_owner&&m.group_role!=="owner"){
           if(owner){
             actions.append(m.group_role==="admin"?action(m,"Demote","demote"):action(m,"Promote","promote"),action(m,"Transfer ownership","transfer"));
           }
