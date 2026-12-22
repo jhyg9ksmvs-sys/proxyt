@@ -9086,17 +9086,98 @@ function addOnyxMessage(sender, text) {
   onyxMessages.scrollTop = onyxMessages.scrollHeight;
 }
 
-function sendOnyxMessage() {
+let onyxGenerator = null;
+let onyxBusy = false;
+
+async function sendOnyxMessage() {
   const text = onyxInput.value.trim();
-  if (!text) return;
+
+  if (!text || onyxBusy || !currentUser) return;
+
+  if (currentUser.id !==
+    "90c17627-006d-4a3d-8edb-3fc3f667b0c7") {
+    addOnyxMessage("✦ ONYX", "AI testing is currently owner-only.");
+    return;
+  }
+
+  if (!onyxGenerator && !confirm(
+    "Download the ONYX AI model? Approximately 137 MB plus runtime files."
+  )) return;
+
+  const account = currentUser.id;
+
+  onyxBusy = true;
+  onyxSend.disabled = true;
 
   addOnyxMessage("You", text);
   onyxInput.value = "";
 
-  addOnyxMessage(
-    "✦ ONYX",
-    "I'm in preview mode. My AI connection isn't ready yet."
-  );
+  const loading = document.createElement("p");
+  loading.style.color = "#a970ff";
+  loading.style.padding = "15px";
+  loading.textContent = "✦ ONYX is loading...";
+
+  onyxMessages.appendChild(loading);
+
+  try {
+    if (!onyxGenerator) {
+      const { pipeline, env } = await import(
+        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1"
+      );
+
+      env.allowLocalModels = false;
+
+      onyxGenerator = await pipeline(
+        "text-generation",
+        "HuggingFaceTB/SmolLM2-135M-Instruct",
+        {
+          device: "wasm",
+          dtype: "q8"
+        }
+      );
+    }
+
+    if (!loading.isConnected ||
+        currentUser?.id !== account) return;
+
+    loading.textContent = "✦ ONYX is thinking...";
+
+    const result = await onyxGenerator([
+      {
+        role: "system",
+        content: "You are ONYX, a helpful AI assistant for BLAXK. Give short, friendly, age-appropriate answers."
+      },
+      {
+        role: "user",
+        content: text
+      }
+    ], {
+      max_new_tokens: 100,
+      do_sample: false
+    });
+
+    if (!loading.isConnected ||
+        currentUser?.id !== account) return;
+
+    const reply = result[0].generated_text.at(-1).content;
+
+    addOnyxMessage("✦ ONYX", reply);
+
+  } catch (error) {
+    console.error("ONYX error:", error);
+
+    if (loading.isConnected &&
+        currentUser?.id === account) {
+      addOnyxMessage(
+        "✦ ONYX",
+        "AI failed to load. Check the console."
+      );
+    }
+  } finally {
+    loading.remove();
+    onyxBusy = false;
+    onyxSend.disabled = false;
+  }
 }
 
 onyxSend.onclick = sendOnyxMessage;
