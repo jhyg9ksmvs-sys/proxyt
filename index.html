@@ -8993,6 +8993,11 @@ onyxChat.innerHTML = `
   </div>
   <div class="bg-info">
     <label>Mode <select id="oxMode"><option>Casual</option><option>Professional</option><option>Tutor</option><option>Coding</option></select></label>
+    <label>Model <select id="oxModel">
+      <option value="135">Lite · 135M</option>
+      <option value="360">Plus · 360M</option>
+      <option value="off">Built-in only</option>
+    </select></label>
     <button type="button" id="oxMemory">My favorites</button>
     <div id="oxLessonList" hidden>
       <select id="oxLesson" aria-label="Choose a lesson" style="max-width:100%;min-width:0"><option value="">Choose a lesson</option></select>
@@ -9024,7 +9029,22 @@ queueMicrotask(() => main.after(onyxButton));
 
 const oxOwner = "90c17627-006d-4a3d-8edb-3fc3f667b0c7";
 const oxHistory = "blaxk.onyx.tab.v1." + oxOwner;
-const oxPermission = "blaxk.onyx.smol135.q8.v1." + oxOwner;
+const oxModel=$("oxModel");
+const oxModelKey="blaxk.onyx.model.v1."+oxOwner;
+const oxPermission=()=>"blaxk.onyx.smol"+oxModel.value+".q8.v1."+oxOwner;
+function oxReadModel(){
+  oxConsent=false;
+  if(oxModel.value==="off")return;
+  try{oxConsent=localStorage.getItem(oxPermission())==="yes";}catch{}
+}
+oxModel.onchange=()=>{
+  if(!oxAllowed())return;
+  oxHalt();
+  oxReadModel();
+  try{localStorage.setItem(oxModelKey,oxModel.value);}catch{}
+  oxState.textContent=oxModel.value==="off"?"Lessons, math and built-in answers only.":
+    (oxModel.value==="360"?"Plus · 365 MB":"Lite · 137 MB")+" · Loads on your next AI question.";
+};
 const oxState = $("onyxState");
 const oxPrivacy = $("onyxPrivacy");
 const oxSend = $("onyxSend");
@@ -10959,7 +10979,7 @@ function oxRender() {
 }
 function oxSetBusy(value) {
   oxBusy = value;
-  oxMode.disabled=value;
+  oxModel.disabled=oxMode.disabled=value;
   oxPick.disabled=$("edOpen").disabled=oxQuiz.disabled=$("oxLearn").disabled=value;
   oxSend.hidden = value;
   oxStop.hidden = !value;
@@ -10993,9 +11013,14 @@ function oxAccount(id) {
     oxUser = id;
     edSync(id);
     oxConsent = false;
+    oxModel.value="135";
     if (oxUser === oxOwner) {
       oxRestore();
-      try { oxConsent = localStorage.getItem(oxPermission) === "yes"; } catch {}
+      try {
+        const choice=localStorage.getItem(oxModelKey);
+        if(["135","360","off"].includes(choice))oxModel.value=choice;
+      }catch{}
+      oxReadModel();
     }
     oxRender();
   }
@@ -11035,7 +11060,7 @@ oxStop.onclick = () => {
 // A separate worker lets Stop interrupt inference even while the CPU is busy.
 function oxWorkerCode() {
   let generator;
-  self.onmessage = async ({data:{id,messages,mode}}) => {
+  self.onmessage = async ({data:{id,messages,mode,model}}) => {
     const send = (type,text="") => self.postMessage({id,type,text});
     try {
       if (!generator) {
@@ -11043,7 +11068,8 @@ function oxWorkerCode() {
         env.allowLocalModels = false;
         env.useBrowserCache = typeof caches !== "undefined";
         env.backends.onnx.wasm.numThreads = 1;
-        generator = await pipeline("text-generation","HuggingFaceTB/SmolLM2-135M-Instruct",{
+        const repo=model==="360"?"HuggingFaceTB/SmolLM2-360M-Instruct":"HuggingFaceTB/SmolLM2-135M-Instruct";
+        generator = await pipeline("text-generation",repo,{
           device:"wasm",dtype:"q8",
           progress_callback:p => {
             if (p.status === "progress" && Number.isFinite(p.progress))
@@ -11061,7 +11087,7 @@ function oxWorkerCode() {
   };
 }
 function oxStart(question) {
-  if (!oxAllowed() || oxBusy || !onyxChat.open) return;
+  if (!oxAllowed() || oxBusy || !onyxChat.open || !oxConsent || oxModel.value==="off") return;
   const id = ++oxJob;
   oxSetBusy(true);
   oxState.textContent = oxReady ? "Thinking…" : "Loading ONYX from cache or network…";
@@ -11070,7 +11096,7 @@ function oxStart(question) {
     oxHalt();
     oxRender();
     if (question && oxAllowed() && onyxChat.open) onyxInput.value = question;
-    oxState.textContent = "Couldn’t run ONYX. Check your connection and try again.";
+    oxState.textContent = oxModel.value==="360"?"Plus couldn’t finish. Select Lite and send again.":"Couldn’t run Lite. Try again or choose Built-in only.";
   };
   oxTimer = setTimeout(fail, 300000);
   try {
@@ -11094,12 +11120,12 @@ function oxStart(question) {
       oxSetBusy(false);
       oxState.textContent = question ? "" : "Ready";
       if (data.type === "reply" && question) {
-        oxRecord(question,oxClean(data.text),oxMode.value+" · Local AI · Check facts");
+        oxRecord(question,oxClean(data.text),oxMode.value+" · "+(oxModel.value==="360"?"Plus":"Lite")+" · Check facts");
       }
       onyxInput.focus();
     };
     const messages=question ? oxPrompt(question) : null;
-    oxWorker.postMessage({id,messages,mode:oxMode.value});
+    oxWorker.postMessage({id,messages,mode:oxMode.value,model:oxModel.value});
   } catch { fail(); }
 }
 
@@ -11384,10 +11410,14 @@ onyxChat.querySelector("form").onsubmit = e => {
   }
 }
 // End ONYX calculator
+  if (oxModel.value==="off") {
+    oxState.textContent="No built-in answer. Choose Lite or Plus to ask the local AI, or type lessons.";
+    return;
+  }
   if (!oxConsent) {
-    if (!confirm("Load the local AI for questions outside the built-in answers? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
+    if (!confirm("Load "+(oxModel.value==="360"?"Plus (365 MB)":"Lite (137 MB)")+" for AI questions? Runtime files are extra. If the browser clears its cache, files may download again. Messages run locally.")) return;
     oxConsent = true;
-    try { localStorage.setItem(oxPermission,"yes"); } catch {}
+    try { localStorage.setItem(oxPermission(),"yes"); } catch {}
   }
   onyxInput.value = "";
   oxBubble("You",q);
