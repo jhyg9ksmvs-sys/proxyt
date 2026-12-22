@@ -9166,6 +9166,12 @@ new MutationObserver(() => {
   function sync(){
     const next=activeId();
     if(next===uid)return;
+    onyxMessages.innerHTML = onyxWelcome;
+onyxInput.value = "";
+
+if (onyxChat.open) {
+  onyxChat.close();
+}
     version++;loadId++;viewId++;uid=next;refreshing=false;
     resetRoom();if(lobby.open)lobby.close();
     for(const key of pictures.keys())revokePic(key);
