@@ -9038,7 +9038,29 @@ const onyxSend = document.getElementById("onyxSend");
 const onyxClear = document.getElementById("onyxClear");
 
 const onyxWelcome = onyxMessages.innerHTML;
+let onyxAccountId = null;
 
+function resetOnyxChat() {
+  onyxMessages.innerHTML = onyxWelcome;
+  onyxInput.value = "";
+
+  if (onyxChat.open) {
+    onyxChat.close();
+  }
+}
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  const newAccountId = session?.user?.id ?? null;
+
+  if (
+    event === "SIGNED_OUT" ||
+    newAccountId !== onyxAccountId
+  ) {
+    resetOnyxChat();
+  }
+
+  onyxAccountId = newAccountId;
+});
 function addOnyxMessage(sender, text) {
   const bubble = document.createElement("div");
 
