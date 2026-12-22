@@ -9237,6 +9237,40 @@ onyxChat.querySelector("form").onsubmit = e => {
     oxState.textContent = "This preview skips sensitive topics and possible personal details. That message wasn’t saved.";
     return;
   }
+  const colorMatch = q.match(
+  /^my favou?rite colou?r is ([a-z ]{1,30})[.!]?$/i
+);
+
+let directReply = null;
+
+if (colorMatch) {
+  const color = colorMatch[1].trim();
+
+  directReply = "Got it! Your favorite color is "
+    + color + ".";
+}
+
+if (/what(?:'s|s| is) my favou?rite colou?r/i.test(q)) {
+  const memory = [...oxPairs]
+    .reverse()
+    .map(pair => pair[0].match(
+      /^my favou?rite colou?r is ([a-z ]{1,30})[.!]?$/i
+    ))
+    .find(Boolean);
+
+  directReply = memory
+    ? "Your favorite color is " + memory[1].trim() + "."
+    : "I don't remember your favorite color yet.";
+}
+
+if (directReply) {
+  onyxInput.value = "";
+  oxPairs.push([q, directReply]);
+  oxPairs = oxPairs.slice(-10);
+  oxSave();
+  oxRender();
+  return;
+}
   if (!oxConsent) {
     if (!confirm("Allow ONYX to load on opening this chat? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
     oxConsent = true;
