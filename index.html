@@ -9285,6 +9285,120 @@ if (directReply) {
   oxRender();
   return;
 }
+  // ONYX calculator. Paste inside the submit handler before the download consent check.
+{
+  function calculateOnyx(raw) {
+    let s = raw.trim().toLowerCase().replace(/\s+/g, " ")
+      .replace(/[?!.]+$/, "").trim();
+    const help = "Try a calculation like (15 - 7) × 2, 25% of 80, or sqrt(81).";
+    const story = s.match(/^(?:if )?i (?:have|had) (\d+) ([a-z]+)\s*,? (?:and |then |and i |i )?(give away|gave away|lose|lost|eat|ate|sell|sold|get|got|buy|bought|receive|received) (\d+)(?: (?:more )?\2| more)?[.,]? (?:how many(?: \2)? (?:do i have|will i have|are|are there)(?: left| remaining| now| in total)?|how many (?:left|remain))$/);
+    let unit = "";
+    if (story) {
+      const [,a,noun,verb,b] = story;
+      const plus = /^(get|got|buy|bought|receive|received)$/.test(verb);
+      if (!plus && Number(b)>Number(a)) return "That takes away more than you started with. Check the numbers.";
+      s = a + (plus ? " + " : " - ") + b;
+      unit = " " + noun;
+    }
+    const groups = s.match(/^(?:i have |there are )?(\d+) [a-z]+ (?:with |of )?(\d+) ([a-z]+) (?:each|in each)[.,]? how many(?: \3)?(?: are there| do i have)?(?: in total| altogether)?$/);
+    if (groups) {
+      s = groups[1]+" × "+groups[2];
+      unit = " "+groups[3];
+    }
+    const share = s.match(/^(?:i )?(?:share|split|divide) (\d+) ([a-z]+) (?:equally )?(?:among|between) (\d+) [a-z]+[.,]? how many(?: \2)? (?:does each (?:one |person )?get|each)$/);
+    if (share) {
+      s = share[1]+" ÷ "+share[3];
+      unit = " "+share[2]+" each";
+    }
+    if (!story && !groups && !share && /\bhow many\b/.test(s) && /\d.*\d/.test(s))
+      return "I couldn’t match that word problem. Please type the calculation using numbers and symbols.";
+    const cmd = /^(?:calculate|solve|evaluate|calc)\b/.test(s);
+    s = s.replace(/^(?:what(?: is|['’]?s)|how much is|calculate|solve|evaluate|calc)\s*:?\s+/, "")
+      .replace(/\s*=\s*$/, "").trim();
+    const ratio = s.match(/^(?:what (?:percent|percentage) (?:of (\d+(?:\.\d+)?) is (\d+(?:\.\d+)?)|is (\d+(?:\.\d+)?) of (\d+(?:\.\d+)?)))$/);
+    if (ratio) {
+      s = (ratio[2] || ratio[3])+" ÷ "+(ratio[1] || ratio[4])+" × 100";
+      unit = "%";
+    }
+    const display = s;
+    s = s.replace(/\b(?:the )?square root of\b/g, "√")
+      .replace(/\bsqrt\b/g, "√").replace(/\bplus\b/g, "+")
+      .replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied by)\b/g, "*")
+      .replace(/\bdivided by\b/g, "/").replace(/\bpercent\b/g, "%")
+      .replace(/%\s*of\b/g, "%*").replace(/[×x]/g, "*")
+      .replace(/÷/g, "/").replace(/−/g, "-");
+    if (!/\d/.test(s)) return null;
+    if (/[^\d.\s+*/%()√-]/.test(s))
+      return cmd || /^[\d.\s+*/%()√^=-]+$/.test(s) ? help : null;
+    if (!cmd && !/[+*/%()√-]/.test(s)) return null;
+    if (/%\s*[+-]/.test(s) || /[+-]\s*\d+(?:\.\d+)?\s*%\s*$/.test(s))
+      return "For a percentage change, try 80 × (1 + 20 / 100) or 80 × (1 - 20 / 100).";
+    const tokens = s.match(/\d+(?:\.\d*)?|\.\d+|\S/g) || [];
+    if (tokens.length > 120) return "Please use a shorter expression.";
+    let i = 0;
+    function checked(x) {
+      if (!Number.isFinite(x) || Math.abs(x)>Number.MAX_SAFE_INTEGER)
+        throw Error("That number is outside my calculator’s range.");
+      return x;
+    }
+    function factor() {
+      const t = tokens[i++];
+      if (t === "-") return -factor();
+      if (t === "+") return factor();
+      if (t === "√") {
+        const x = factor();
+        if (x < 0) throw Error("A negative number has no real square root.");
+        return Math.sqrt(x);
+      }
+      let x;
+      if (t === "(") {
+        x = sum();
+        if (tokens[i++] !== ")") throw Error(help);
+      } else {
+        if (!t || !/^(?:\d|\.\d)/.test(t)) throw Error(help);
+        x = checked(Number(t));
+      }
+      if (tokens[i] === "%") { i++; x /= 100; }
+      return x;
+    }
+    function product() {
+      let x = factor();
+      while (["*","/"].includes(tokens[i])) {
+        const op = tokens[i++], y = factor();
+        if (op === "/" && y === 0) throw Error("Division by zero is undefined.");
+        x = checked(op === "*" ? x*y : x/y);
+      }
+      return x;
+    }
+    function sum() {
+      let x = product();
+      while (["+","-"].includes(tokens[i])) {
+        const op = tokens[i++], y = product();
+        x = checked(op === "+" ? x+y : x-y);
+      }
+      return x;
+    }
+    try {
+      const n = sum();
+      if (i !== tokens.length) return help;
+      const result = Number.isInteger(n) ? n : Number(n.toPrecision(12));
+      if (result === 1) unit = unit.replace(/^( [a-z]+)s(?= |$)/, "$1");
+      return display + (result === n ? " = " : " ≈ ") + result + unit;
+    } catch (err) { return err.message; }
+  }
+  const mathAnswer = calculateOnyx(q);
+  if (mathAnswer !== null) {
+    onyxInput.value = "";
+    oxPairs.push([q, mathAnswer]);
+    oxPairs = oxPairs.slice(-10);
+    oxSave();
+    oxRender();
+    oxState.textContent = "ONYX calculator";
+    onyxInput.focus();
+    return;
+  }
+}
+// End ONYX calculator
   if (!oxConsent) {
     if (!confirm("Allow ONYX to load on opening this chat? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
     oxConsent = true;
