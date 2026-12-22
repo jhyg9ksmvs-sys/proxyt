@@ -8997,13 +8997,14 @@ onyxChat.innerHTML = `
     <div id="oxLessonList" hidden>
       <select id="oxLesson" aria-label="Choose a lesson" style="max-width:100%;min-width:0"><option value="">Choose a lesson</option></select>
       <button type="button" id="oxLearn">Learn</button>
+      <button type="button" id="edOpen" class="primary">Study room</button>
       <button type="button" id="oxQuiz">Quiz me</button>
     </div>
     <div>Owner preview · Keep personal details out. Check answers and code before use.</div>
     <div id="onyxPrivacy"></div>
   </div>
   <div class="bx-scroll" id="onyxMessages" role="log">
-    <h3>What can I help with?</h3><p>Try “Explain photosynthesis” or “2x + 5 = 15”. Select Tutor for 24 lessons and quizzes.</p>
+    <h3>What can I help with?</h3><p>Try “Explain photosynthesis” or “2x + 5 = 15”. Select Tutor for 104 lessons and quizzes.</p>
   </div>
   <div id="onyxState" role="status"></div>
   <form class="oxBar">
@@ -9051,164 +9052,8 @@ const oxModes = {
 const oxMode=$("oxMode");
 const oxTopics=["color","game","sport","subject","food","animal","song","movie","book","programming language"];
 let oxPrefs={};
-// ONYX Education 1.0. Lessons and quizzes stay in this browser.
+// ONYX Education 2.0. Lessons and quizzes stay in this browser.
 const oxLessons=[
-  [
-    "Science",
-    "Photosynthesis",
-    "how plants make food;how do plants make food;chlorophyll",
-    "Plants use light energy to turn water and carbon dioxide into sugars. They release oxygen in the process.",
-    "Roots absorb water and tiny openings in leaves let carbon dioxide in. Chlorophyll in chloroplasts absorbs light. The plant uses that energy to build sugars, which it can use for fuel or growth.",
-    "A growing tree gets much of the carbon in its wood from carbon dioxide in the air. The roots supply water and minerals.",
-    "Which gas supplies the carbon for a plant’s sugars?",
-    "Carbon dioxide",
-    "Oxygen",
-    "Nitrogen",
-    "Carbon dioxide enters the leaf and supplies the carbon atoms that become part of sugar."
-  ],
-  [
-    "Science",
-    "Cellular respiration",
-    "aerobic respiration",
-    "Cells transfer energy from food into ATP, a molecule that powers cell activities.",
-    "In aerobic respiration, cells use oxygen to break down glucose. Carbon dioxide and water form. Most of the ATP in this process is made in mitochondria in plant and animal cells.",
-    "A plant can keep making ATP from stored sugar at night, when there is no sunlight for photosynthesis.",
-    "Which molecule supplies usable energy for cell activities?",
-    "ATP",
-    "Oxygen",
-    "Water",
-    "ATP transfers energy to processes such as muscle contraction."
-  ],
-  [
-    "Science",
-    "Cells",
-    "cell structure;plant and animal cells",
-    "A cell is the smallest unit of life. Its parts carry out different jobs.",
-    "The membrane controls what moves in and out. The nucleus in most plant and animal cells contains DNA. Plant cells also have a rigid cell wall.",
-    "The cells in a green leaf contain chloroplasts that capture light energy.",
-    "Which structure controls what enters a cell?",
-    "Cell membrane",
-    "Nucleus",
-    "Chloroplast",
-    "The cell membrane forms a selective boundary around the cell."
-  ],
-  [
-    "Science",
-    "Water cycle",
-    "evaporation;condensation;precipitation",
-    "Water moves among Earth’s surface, underground and the atmosphere.",
-    "Evaporation turns liquid water into vapor. As moist air cools, vapor can condense into droplets. Precipitation returns water to the surface, where it can flow away or soak into soil.",
-    "The drops on the outside of a cold glass come from water vapor in the surrounding air.",
-    "What turns water vapor into droplets?",
-    "Condensation",
-    "Evaporation",
-    "Runoff",
-    "Condensation changes a gas into a liquid."
-  ],
-  [
-    "Science",
-    "Gravity",
-    "gravitational force",
-    "Gravity is the attraction between objects with mass.",
-    "More mass produces a stronger pull at the same distance. Increasing the distance between objects weakens the pull.",
-    "The Moon keeps moving forward while Earth’s gravity bends its path into an orbit.",
-    "What happens to gravitational attraction as distance increases, if both masses stay the same?",
-    "It weakens",
-    "It strengthens",
-    "It stays constant",
-    "Gravity gets weaker as objects move farther apart."
-  ],
-  [
-    "Science",
-    "Food chains",
-    "food webs;producers and consumers",
-    "A food chain tracks energy from one organism to another. A food web connects several chains.",
-    "Producers such as grasses use sunlight to make sugars. Consumers get energy by eating other organisms. Arrows point toward the organism receiving the energy.",
-    "Grass → grasshopper → frog. The frog receives energy when it eats the grasshopper.",
-    "Which organism is the producer in this chain?",
-    "Grass",
-    "Grasshopper",
-    "Frog",
-    "Grass makes sugars using light energy."
-  ],
-  [
-    "History",
-    "American Revolution",
-    "revolutionary war;american war of independence",
-    "Thirteen British colonies in North America fought to become independent from Britain.",
-    "Disputes over taxation and political power helped fuel the conflict. Fighting began in 1775. The colonies declared independence in 1776. Britain recognized American independence in the Treaty of Paris in 1783.",
-    "The slogan “no taxation without representation” expressed anger that colonists lacked elected representatives in Parliament.",
-    "Which event happened first?",
-    "Fighting began in 1775",
-    "Independence was declared in 1776",
-    "Britain recognized independence in 1783",
-    "Fighting started a year before the Declaration of Independence."
-  ],
-  [
-    "History",
-    "Civil War",
-    "american civil war;us civil war",
-    "The US Civil War lasted from 1861 to 1865. Slavery was central to the Southern states’ decision to secede.",
-    "Eleven Southern states formed the Confederacy. The Union fought to preserve the country, and ending slavery became a Union war aim. The Union won.",
-    "The Thirteenth Amendment abolished slavery in the US in 1865, with an exception for punishment after conviction of a crime.",
-    "What issue was central to secession?",
-    "Slavery",
-    "Space travel",
-    "Voting age",
-    "Seceding states sought to protect slavery."
-  ],
-  [
-    "History",
-    "Industrial Revolution",
-    "industrialization",
-    "The Industrial Revolution changed how people made goods by shifting much production to machines and factories.",
-    "Beginning in Britain in the 1700s, new machinery and power sources increased production. Many people moved to cities for work, often facing unsafe factory conditions.",
-    "A water-powered spinning machine could spin many threads at once.",
-    "Which change illustrates industrialization?",
-    "Making cloth with powered machines",
-    "Writing a diary",
-    "Planting a home garden",
-    "Powered machines changed how quickly factories could make goods."
-  ],
-  [
-    "History",
-    "Ancient Egypt",
-    "nile river",
-    "The Nile helped ancient Egyptian communities grow crops in a dry region.",
-    "Seasonal flooding deposited fertile sediment near the river. Farmers used irrigation to move water to fields. The river also helped people transport goods.",
-    "A farmer could grow grain beside the Nile even when little rain fell nearby.",
-    "How did flooding help farmers?",
-    "It deposited fertile sediment",
-    "It removed the need for water",
-    "It turned crops into stone",
-    "Floodwaters left sediment that supported crop growth."
-  ],
-  [
-    "History",
-    "Primary sources",
-    "secondary sources;primary and secondary sources",
-    "A primary source offers direct evidence about a topic. A secondary source interprets evidence.",
-    "Ask who created the source, when and why. Its role depends on your research question. Direct evidence can still contain bias.",
-    "For a study of a battle, a soldier’s diary from that day is a primary source. A later textbook discussing the battle is usually secondary.",
-    "Which gives firsthand evidence about the battle?",
-    "A participant’s diary",
-    "A modern textbook summary",
-    "A later historian’s overview",
-    "The participant recorded their own experience."
-  ],
-  [
-    "History",
-    "Branches of government",
-    "three branches of government;checks and balances",
-    "The US federal government divides power among legislative, executive and judicial branches.",
-    "Congress makes laws. The executive branch carries them out. Federal courts interpret laws in cases. Checks and balances let branches limit each other’s power.",
-    "The president can veto a bill. Congress can override the veto with a two-thirds vote in each chamber.",
-    "Which branch includes Congress?",
-    "Legislative",
-    "Executive",
-    "Judicial",
-    "Congress is the federal lawmaking body."
-  ],
   [
     "English",
     "Similes and metaphors",
@@ -9220,7 +9065,8 @@ const oxLessons=[
     "The hallway was a river of students.",
     "The hallway was like a river.",
     "The hallway was crowded.",
-    "The metaphor calls the hallway a river directly."
+    "The metaphor calls the hallway a river directly.",
+    "7"
   ],
   [
     "English",
@@ -9233,7 +9079,8 @@ const oxLessons=[
     "Leaves shade hot pavement.",
     "Trees have roots.",
     "Some trees bear fruit.",
-    "Shade helps keep pavement cooler."
+    "Shade helps keep pavement cooler.",
+    "7"
   ],
   [
     "English",
@@ -9246,7 +9093,8 @@ const oxLessons=[
     "Practice can build confidence.",
     "Music",
     "A flute",
-    "A theme says something about the topic."
+    "A theme says something about the topic.",
+    "7"
   ],
   [
     "English",
@@ -9259,7 +9107,8 @@ const oxLessons=[
     "Silently",
     "Quick",
     "Fox",
-    "Silently modifies the verb jumped."
+    "Silently modifies the verb jumped.",
+    "7"
   ],
   [
     "English",
@@ -9272,7 +9121,8 @@ const oxLessons=[
     "A wet umbrella",
     "A blue shirt",
     "A long hallway",
-    "An umbrella often gets wet when used in rain."
+    "An umbrella often gets wet when used in rain.",
+    "7"
   ],
   [
     "English",
@@ -9285,7 +9135,288 @@ const oxLessons=[
     "Schools should offer chess clubs.",
     "Chess clubs",
     "What is chess?",
-    "The statement takes a position that evidence can support."
+    "The statement takes a position that evidence can support.",
+    "7"
+  ],
+  [
+    "English",
+    "Synonyms",
+    "synonyms",
+    "Synonyms have similar meanings.",
+    "Check the surrounding sentence to choose one that fits.",
+    "“Quick” can replace “fast” in “a fast runner.”",
+    "Which word is closest to “tiny”?",
+    "Small",
+    "Heavy",
+    "Tall",
+    "Both tiny and small describe limited size.",
+    "5"
+  ],
+  [
+    "English",
+    "Antonyms",
+    "antonyms",
+    "Antonyms have opposite meanings.",
+    "Choose the opposite that fits the specific use of the word.",
+    "The opposite of a light bag is a heavy bag, but the opposite of a light room is a dark room.",
+    "What is the opposite of “ancient” when describing a building?",
+    "Modern",
+    "Old",
+    "Historic",
+    "Modern points to a recent period.",
+    "5"
+  ],
+  [
+    "English",
+    "Prefixes",
+    "prefixes",
+    "A prefix changes a word’s meaning by adding letters at the beginning.",
+    "The prefix re often means again.",
+    "To reread a page is to read it again.",
+    "What does “rewrite” mean?",
+    "Write again",
+    "Stop writing",
+    "Read silently",
+    "The prefix re adds the idea of repeating an action.",
+    "5"
+  ],
+  [
+    "English",
+    "Suffixes",
+    "suffixes",
+    "A suffix comes at the end of a word.",
+    "It can change meaning or turn a word into a different part of speech.",
+    "Adding less to hope gives hopeless, meaning without hope.",
+    "What does “fearless” mean?",
+    "Without fear",
+    "Full of fear",
+    "Growing afraid",
+    "The suffix less means without.",
+    "5"
+  ],
+  [
+    "English",
+    "Homophones",
+    "homophones",
+    "Homophones sound alike but have different meanings.",
+    "Context helps you choose the spelling.",
+    "“Their” shows possession. “There” can point to a place.",
+    "Complete “They put away ___ books.”",
+    "their",
+    "there",
+    "they’re",
+    "The books belong to them, so use the possessive form.",
+    "5"
+  ],
+  [
+    "English",
+    "Point of view",
+    "point of view",
+    "Point of view describes who tells a story.",
+    "First-person narrators tell their own experience using I or we.",
+    "“I ran to the bus” uses first person. “Sam ran to the bus” uses third person.",
+    "Which line uses first person?",
+    "We saw a comet.",
+    "She saw a comet.",
+    "They saw a comet.",
+    "We includes the narrator in the experience.",
+    "5"
+  ],
+  [
+    "English",
+    "Alliteration",
+    "alliteration",
+    "Alliteration repeats an opening consonant sound in nearby words.",
+    "Listen for the sound as well as the spelling.",
+    "“Clever cats climb” repeats the k sound.",
+    "Which phrase uses alliteration?",
+    "Bright blue balloons",
+    "A yellow bus",
+    "The old tree",
+    "The three words begin with the same b sound.",
+    "5"
+  ],
+  [
+    "English",
+    "Personification",
+    "personification",
+    "Personification gives human qualities to something nonhuman.",
+    "Identify the object and its human action.",
+    "“The wind whispered a secret” gives wind a human way of communicating.",
+    "Which sentence personifies the sun?",
+    "The sun smiled at us.",
+    "The sun rose.",
+    "The sun heated the sand.",
+    "Smiling is a human action attributed to the sun.",
+    "7"
+  ],
+  [
+    "English",
+    "Hyperbole",
+    "hyperbole",
+    "Hyperbole uses intentional exaggeration for emphasis.",
+    "Ask what feeling the exaggeration communicates.",
+    "“I waited a century for lunch” suggests impatience.",
+    "Which line deliberately exaggerates a backpack’s weight?",
+    "My backpack weighs a ton.",
+    "My backpack has books.",
+    "My backpack is blue.",
+    "The extreme weight emphasizes how heavy it feels.",
+    "7"
+  ],
+  [
+    "English",
+    "Onomatopoeia",
+    "onomatopoeia",
+    "Onomatopoeia uses a word that imitates a sound.",
+    "It helps readers imagine what they hear.",
+    "Buzz suggests the sound of a flying bee.",
+    "Which word imitates a sound?",
+    "Splash",
+    "Water",
+    "Lake",
+    "Splash echoes the sound of water moving suddenly.",
+    "7"
+  ],
+  [
+    "English",
+    "Subject and predicate",
+    "subject and predicate",
+    "The subject identifies who or what the sentence is about.",
+    "The predicate says something about that subject.",
+    "In “The school band performed outside,” the complete subject is “The school band.”",
+    "What is the complete predicate in “My dog chased the ball”?",
+    "chased the ball",
+    "My dog",
+    "the ball",
+    "The predicate contains the verb and the rest of the action.",
+    "7"
+  ],
+  [
+    "English",
+    "Independent clauses",
+    "independent clauses",
+    "An independent clause has a subject and a verb and expresses a complete thought.",
+    "It can stand alone.",
+    "“We stayed inside” is complete. “Because it rained” leaves a question open.",
+    "Which is an independent clause?",
+    "The game ended.",
+    "When the game ended",
+    "Because the game ended",
+    "The first choice expresses a complete thought without another clause.",
+    "7"
+  ],
+  [
+    "English",
+    "Context clues",
+    "context clues",
+    "Nearby words can reveal an unfamiliar word’s meaning.",
+    "Look for definitions, contrasts and examples.",
+    "“Unlike his noisy friends, Leo was reserved” suggests he was quiet.",
+    "“The trail was treacherous, with loose rocks and steep drops.” What does treacherous mean?",
+    "Dangerous",
+    "Comfortable",
+    "Short",
+    "Loose rocks and steep drops are examples of hazards.",
+    "7"
+  ],
+  [
+    "English",
+    "Summary writing",
+    "summary writing",
+    "A summary gives the central point and essential supporting details in your own words.",
+    "Leave out minor details and opinions.",
+    "For a story about rescuing a dog, focus on the problem, rescue and outcome.",
+    "What belongs in a short summary?",
+    "The main events",
+    "Every line of dialogue",
+    "Unrelated personal opinions",
+    "A summary preserves essential information in less space.",
+    "7"
+  ],
+  [
+    "English",
+    "Tone and mood",
+    "tone and mood",
+    "Tone expresses the writer’s attitude.",
+    "Mood is the atmosphere readers experience.",
+    "A narrator might speak calmly while describing a frightening scene, creating a tense mood.",
+    "Which term describes the writer’s attitude?",
+    "Tone",
+    "Mood",
+    "Setting",
+    "Tone comes through the author’s word choices and attitude.",
+    "9"
+  ],
+  [
+    "English",
+    "Dramatic irony",
+    "dramatic irony",
+    "Dramatic irony occurs when the audience knows something a character does not.",
+    "This gap can create suspense.",
+    "Viewers see a hidden key while the detective searches elsewhere.",
+    "Which scene uses dramatic irony?",
+    "Readers know the secret but the hero does not.",
+    "Everyone learns the secret together.",
+    "No one knows a secret exists.",
+    "The reader has information unavailable to the character.",
+    "9"
+  ],
+  [
+    "English",
+    "Symbolism",
+    "symbolism",
+    "A symbol is something concrete that represents an additional idea.",
+    "Use repeated details to support your interpretation.",
+    "A locked gate that appears whenever a character loses an opportunity may symbolize exclusion.",
+    "What best supports a symbolic interpretation?",
+    "A pattern of details in the story",
+    "The page number alone",
+    "The cover price",
+    "A repeated connection in the text supports an interpretation.",
+    "9"
+  ],
+  [
+    "English",
+    "Counterclaims",
+    "counterclaims",
+    "A counterclaim challenges a main argument.",
+    "Address it fairly, then respond with evidence.",
+    "An essay favoring longer lunch periods could consider concerns about lost class time.",
+    "What is a counterclaim?",
+    "An opposing position",
+    "A spelling correction",
+    "A repeated title",
+    "A counterclaim offers a position that challenges the main claim.",
+    "9"
+  ],
+  [
+    "English",
+    "Parallel structure",
+    "parallel structure",
+    "Parallel structure uses matching grammatical forms for related ideas.",
+    "Compare each item in a list.",
+    "“She likes hiking, swimming and cycling” uses three matching forms.",
+    "Which list is parallel?",
+    "to read, to write, to draw",
+    "to read, writing, to draw",
+    "reading, to write, draws",
+    "All three items use the same infinitive form.",
+    "9"
+  ],
+  [
+    "English",
+    "Active and passive voice",
+    "active and passive voice",
+    "In active voice the subject performs the action.",
+    "In passive voice the subject receives it.",
+    "“Maya painted the wall” is active. “The wall was painted by Maya” is passive.",
+    "Which sentence uses active voice?",
+    "Ari wrote the song.",
+    "The song was written by Ari.",
+    "The song was recorded by Ari.",
+    "Ari is the subject and performs the action.",
+    "9"
   ],
   [
     "Geography",
@@ -9298,7 +9429,8 @@ const oxLessons=[
     "0°",
     "90° N",
     "180°",
-    "Latitude is measured from the Equator."
+    "Latitude is measured from the Equator.",
+    "7"
   ],
   [
     "Geography",
@@ -9311,7 +9443,8 @@ const oxLessons=[
     "Summers are usually humid here.",
     "It rained this morning.",
     "A storm starts at noon.",
-    "A usual seasonal pattern describes many years."
+    "A usual seasonal pattern describes many years.",
+    "7"
   ],
   [
     "Geography",
@@ -9324,7 +9457,8 @@ const oxLessons=[
     "Collision",
     "Moving apart",
     "No motion",
-    "Colliding continental plates can push rock upward."
+    "Colliding continental plates can push rock upward.",
+    "7"
   ],
   [
     "Geography",
@@ -9337,7 +9471,8 @@ const oxLessons=[
     "Deposition",
     "Weathering",
     "Erosion",
-    "Deposition happens when transported material settles."
+    "Deposition happens when transported material settles.",
+    "7"
   ],
   [
     "Geography",
@@ -9350,7 +9485,8 @@ const oxLessons=[
     "20 km",
     "9 km",
     "1 km",
-    "Multiply 4 by 5 km to get 20 km."
+    "Multiply 4 by 5 km to get 20 km.",
+    "7"
   ],
   [
     "Geography",
@@ -9363,7 +9499,1016 @@ const oxLessons=[
     "Atlantic",
     "Pacific",
     "Arctic",
-    "The Atlantic borders eastern South America and western Africa."
+    "The Atlantic borders eastern South America and western Africa.",
+    "7"
+  ],
+  [
+    "Geography",
+    "Cardinal directions",
+    "cardinal directions",
+    "North, east, south and west are the four cardinal directions.",
+    "A compass rose identifies them on a map.",
+    "On a north-up map, east is right and west is left.",
+    "When you face north, what direction is on your right?",
+    "East",
+    "West",
+    "South",
+    "Turning right a quarter turn from north points east.",
+    "5"
+  ],
+  [
+    "Geography",
+    "Landforms",
+    "landforms",
+    "Landforms are natural features of Earth’s surface.",
+    "Elevation and shape help distinguish them.",
+    "A plateau is high and relatively flat while a valley is lower than nearby land.",
+    "Which landform is a high, relatively flat area?",
+    "Plateau",
+    "Valley",
+    "Trench",
+    "A plateau combines elevation with a broad level surface.",
+    "5"
+  ],
+  [
+    "Geography",
+    "Islands and peninsulas",
+    "islands and peninsulas",
+    "An island is surrounded by water.",
+    "A peninsula projects into water while remaining connected to a larger land area.",
+    "Florida’s peninsula connects to the rest of North America in the north.",
+    "Which feature remains attached to a larger landmass?",
+    "Peninsula",
+    "Island",
+    "Open ocean",
+    "A peninsula retains a land connection.",
+    "5"
+  ],
+  [
+    "Geography",
+    "Equator",
+    "equator",
+    "The Equator divides Earth into the Northern and Southern Hemispheres.",
+    "It lies at zero degrees latitude.",
+    "A city at 10° south is south of the Equator.",
+    "Which location is in the Southern Hemisphere?",
+    "15° S",
+    "15° N",
+    "45° N",
+    "S marks latitude south of the Equator.",
+    "5"
+  ],
+  [
+    "Geography",
+    "Population density",
+    "population density",
+    "Population density compares the number of people to land area.",
+    "Divide population by area.",
+    "A town of 600 people covering 3 km² averages 200 people per km².",
+    "A region has 1,000 people and 5 km² of land. Find its population density.",
+    "200 people per km²",
+    "5,000 people per km²",
+    "50 people per km²",
+    "Divide 1,000 people by 5 square kilometers.",
+    "7"
+  ],
+  [
+    "Geography",
+    "Watersheds",
+    "watersheds",
+    "A watershed is an area where water drains toward a common outlet.",
+    "Ridges often form drainage boundaries.",
+    "Rain falling on opposite sides of a ridge can flow into different rivers.",
+    "What links places in one watershed?",
+    "Drainage toward a common outlet",
+    "Identical elevations",
+    "The same population",
+    "Water from those places drains toward the same outlet.",
+    "7"
+  ],
+  [
+    "Geography",
+    "River deltas",
+    "river deltas",
+    "A delta can form when a river deposits sediment at its mouth faster than waves and currents remove it.",
+    "Channels may split as sediment builds up and redirects the flow.",
+    "The Mississippi River carries sediment toward the Gulf, building land in parts of its delta.",
+    "What process builds a river delta?",
+    "Sediment deposition",
+    "Only evaporation",
+    "Earth’s rotation alone",
+    "Sediment accumulates where the river enters a larger body of water.",
+    "7"
+  ],
+  [
+    "Geography",
+    "Rain shadows",
+    "rain shadows",
+    "Mountains can force moist air upward.",
+    "As it rises it cools, and precipitation can leave less moisture for the far side.",
+    "A wet slope facing incoming winds may contrast with a dry region beyond the ridge.",
+    "Which side often receives less rain in a rain shadow?",
+    "The leeward side",
+    "The windward slope",
+    "Both always receive equal rain",
+    "Air descending the leeward side warms and has often already lost moisture.",
+    "9"
+  ],
+  [
+    "Geography",
+    "Map projections",
+    "map projections",
+    "Flattening Earth’s curved surface always distorts some properties.",
+    "Choose a projection that preserves the property important to your task.",
+    "An equal-area projection helps compare country sizes even if some shapes look distorted.",
+    "Which projection suits a comparison of land areas?",
+    "Equal-area",
+    "One chosen only for local angles",
+    "Any projection preserves all sizes",
+    "Equal-area projections preserve relative areas.",
+    "9"
+  ],
+  [
+    "Geography",
+    "Urbanization",
+    "urbanization",
+    "Urbanization means an increasing share of a population lives in urban areas.",
+    "Population growth alone need not change that share.",
+    "If the urban share rises from 40% to 60%, urbanization has occurred.",
+    "Which change demonstrates urbanization?",
+    "The urban share rises from 50% to 65%.",
+    "The urban share stays at 50%.",
+    "The rural share rises from 30% to 60%.",
+    "The fraction of people living in cities increased.",
+    "9"
+  ],
+  [
+    "History",
+    "American Revolution",
+    "revolutionary war;american war of independence",
+    "Thirteen British colonies in North America fought to become independent from Britain.",
+    "Disputes over taxation and political power helped fuel the conflict. Fighting began in 1775. The colonies declared independence in 1776. Britain recognized American independence in the Treaty of Paris in 1783.",
+    "The slogan “no taxation without representation” expressed anger that colonists lacked elected representatives in Parliament.",
+    "Which event happened first?",
+    "Fighting began in 1775",
+    "Independence was declared in 1776",
+    "Britain recognized independence in 1783",
+    "Fighting started a year before the Declaration of Independence.",
+    "7"
+  ],
+  [
+    "History",
+    "Civil War",
+    "american civil war;us civil war",
+    "The US Civil War lasted from 1861 to 1865. Slavery was central to the Southern states’ decision to secede.",
+    "Eleven Southern states formed the Confederacy. The Union fought to preserve the country, and ending slavery became a Union war aim. The Union won.",
+    "The Thirteenth Amendment abolished slavery in the US in 1865, with an exception for punishment after conviction of a crime.",
+    "What issue was central to secession?",
+    "Slavery",
+    "Space travel",
+    "Voting age",
+    "Seceding states sought to protect slavery.",
+    "7"
+  ],
+  [
+    "History",
+    "Industrial Revolution",
+    "industrialization",
+    "The Industrial Revolution changed how people made goods by shifting much production to machines and factories.",
+    "Beginning in Britain in the 1700s, new machinery and power sources increased production. Many people moved to cities for work, often facing unsafe factory conditions.",
+    "A water-powered spinning machine could spin many threads at once.",
+    "Which change illustrates industrialization?",
+    "Making cloth with powered machines",
+    "Writing a diary",
+    "Planting a home garden",
+    "Powered machines changed how quickly factories could make goods.",
+    "7"
+  ],
+  [
+    "History",
+    "Ancient Egypt",
+    "nile river",
+    "The Nile helped ancient Egyptian communities grow crops in a dry region.",
+    "Seasonal flooding deposited fertile sediment near the river. Farmers used irrigation to move water to fields. The river also helped people transport goods.",
+    "A farmer could grow grain beside the Nile even when little rain fell nearby.",
+    "How did flooding help farmers?",
+    "It deposited fertile sediment",
+    "It removed the need for water",
+    "It turned crops into stone",
+    "Floodwaters left sediment that supported crop growth.",
+    "7"
+  ],
+  [
+    "History",
+    "Primary sources",
+    "secondary sources;primary and secondary sources",
+    "A primary source offers direct evidence about a topic. A secondary source interprets evidence.",
+    "Ask who created the source, when and why. Its role depends on your research question. Direct evidence can still contain bias.",
+    "For a study of a battle, a soldier’s diary from that day is a primary source. A later textbook discussing the battle is usually secondary.",
+    "Which gives firsthand evidence about the battle?",
+    "A participant’s diary",
+    "A modern textbook summary",
+    "A later historian’s overview",
+    "The participant recorded their own experience.",
+    "7"
+  ],
+  [
+    "History",
+    "Branches of government",
+    "three branches of government;checks and balances",
+    "The US federal government divides power among legislative, executive and judicial branches.",
+    "Congress makes laws. The executive branch carries them out. Federal courts interpret laws in cases. Checks and balances let branches limit each other’s power.",
+    "The president can veto a bill. Congress can override the veto with a two-thirds vote in each chamber.",
+    "Which branch includes Congress?",
+    "Legislative",
+    "Executive",
+    "Judicial",
+    "Congress is the federal lawmaking body.",
+    "7"
+  ],
+  [
+    "History",
+    "Timelines",
+    "timelines",
+    "A timeline arranges events in chronological order.",
+    "Read the dates and check whether spacing represents equal intervals.",
+    "A timeline of 1776, 1783 and 1787 moves from earlier to later years.",
+    "Which year comes earliest?",
+    "1492",
+    "1776",
+    "1865",
+    "All three dates are CE, so the smallest year comes first.",
+    "5"
+  ],
+  [
+    "History",
+    "Ancient Greece",
+    "ancient greece",
+    "Ancient Greece included independent city-states.",
+    "They shared cultural traditions but often had different governments.",
+    "Athens developed a form of direct democracy in which eligible male citizens voted on decisions.",
+    "Which city-state is associated with direct democracy?",
+    "Athens",
+    "Rome",
+    "Carthage",
+    "Eligible Athenian citizens could vote directly in an assembly.",
+    "5"
+  ],
+  [
+    "History",
+    "Ancient Rome",
+    "ancient rome",
+    "Rome grew from a city into a republic and later an empire.",
+    "Roads connected distant regions.",
+    "Roman roads helped soldiers, travelers and messages move between settlements.",
+    "What did the road network help Rome do?",
+    "Connect distant settlements",
+    "Stop all travel",
+    "Eliminate trade",
+    "Roads made overland travel and communication easier.",
+    "5"
+  ],
+  [
+    "History",
+    "Archaeology",
+    "archaeology",
+    "Archaeologists study past human life through material evidence.",
+    "An object’s location can help explain how it was used.",
+    "Pottery found near a cooking hearth can offer clues about food preparation.",
+    "Which item is a human-made artifact?",
+    "A clay bowl",
+    "A rain cloud",
+    "An unworked pebble",
+    "People shaped and fired clay to make the bowl.",
+    "5"
+  ],
+  [
+    "History",
+    "Silk Roads",
+    "silk roads",
+    "The Silk Roads connected regions of Asia, Europe and Africa through trade networks.",
+    "Goods and ideas often moved through several merchants.",
+    "Silk traveled west while religious ideas and technologies also moved along trade routes.",
+    "What describes the Silk Roads best?",
+    "A network of routes",
+    "A single city",
+    "One continuous paved highway",
+    "Many connected routes linked trading communities.",
+    "7"
+  ],
+  [
+    "History",
+    "Renaissance",
+    "renaissance",
+    "The European Renaissance saw renewed interest in ancient Greek and Roman learning alongside new developments in art and scholarship.",
+    "Artists studied anatomy and geometry to represent bodies and space more realistically.",
+    "Artists used mathematical perspective to suggest depth on a flat surface.",
+    "Which technique helped artists create depth?",
+    "Linear perspective",
+    "Alphabetical order",
+    "A voting system",
+    "Perspective uses converging lines to suggest distance.",
+    "7"
+  ],
+  [
+    "History",
+    "Bill of Rights",
+    "bill of rights",
+    "The first ten amendments to the US Constitution are known as the Bill of Rights.",
+    "They protect liberties and limit government power.",
+    "The First Amendment protects freedom of speech and religion, among other freedoms.",
+    "What makes up the US Bill of Rights?",
+    "The first ten amendments",
+    "The original thirteen colonies",
+    "The three federal branches",
+    "The first ten amendments were ratified in 1791.",
+    "7"
+  ],
+  [
+    "History",
+    "Federalism",
+    "federalism",
+    "Federalism divides government power between national and regional governments.",
+    "In the US, some powers are shared.",
+    "Both federal and state governments have powers of taxation.",
+    "Which example illustrates federalism?",
+    "Power divided between federal and state governments",
+    "One judge running all branches",
+    "A single school rule",
+    "Federalism distributes authority across levels of government.",
+    "9"
+  ],
+  [
+    "History",
+    "Great Depression",
+    "great depression",
+    "The Great Depression was a severe worldwide economic downturn of the 1930s.",
+    "Bank failures and falling demand deepened economic problems.",
+    "When families spent less, businesses could lose sales and lay off workers, further reducing spending.",
+    "Which pattern could deepen a downturn?",
+    "Job losses reduce spending and sales.",
+    "More jobs increase spending.",
+    "Orders for goods increase.",
+    "Lower household income can reduce purchases and pressure more businesses.",
+    "9"
+  ],
+  [
+    "History",
+    "Historical causation",
+    "historical causation",
+    "Historical causation examines why events happened.",
+    "Distinguish immediate triggers from long-term conditions.",
+    "The assassination of Archduke Franz Ferdinand in 1914 triggered a crisis after years of tensions among European powers.",
+    "Which was an immediate trigger of the July Crisis of 1914?",
+    "The assassination of Franz Ferdinand",
+    "Decades of nationalism",
+    "Long-running imperial rivalries",
+    "The assassination set off the immediate crisis while rivalries had built over time.",
+    "9"
+  ],
+  [
+    "Math",
+    "Place value",
+    "place value",
+    "Each position to the left in a decimal number is worth ten times the position to its right.",
+    "Digits to the right of the decimal represent tenths, hundredths and smaller parts.",
+    "In 352, the 5 stands for five tens, or 50.",
+    "What is the value of 7 in 472?",
+    "70",
+    "7",
+    "700",
+    "The digit 7 is in the tens place.",
+    "5"
+  ],
+  [
+    "Math",
+    "Rounding",
+    "rounding",
+    "Choose a place value and inspect the next digit to its right.",
+    "For positive numbers, round up when that digit is at least five.",
+    "To the nearest ten, 46 becomes 50 because the ones digit is six.",
+    "Round 382 to the nearest ten.",
+    "380",
+    "390",
+    "400",
+    "The ones digit is 2, so the tens digit stays unchanged.",
+    "5"
+  ],
+  [
+    "Math",
+    "Equivalent fractions",
+    "equivalent fractions",
+    "Multiplying numerator and denominator by the same nonzero number keeps a fraction’s value unchanged.",
+    "You can also divide both parts by a common factor to simplify a fraction.",
+    "Multiplying both parts of 2/3 by 4 gives 8/12.",
+    "Which fraction equals 3/5?",
+    "9/15",
+    "6/15",
+    "3/10",
+    "Multiplying both parts by 3 gives 9/15.",
+    "5"
+  ],
+  [
+    "Math",
+    "Perimeter",
+    "perimeter",
+    "Perimeter is the total distance around a shape.",
+    "Add all the outside edge lengths once.",
+    "A 3 by 5 rectangle has perimeter 3 + 5 + 3 + 5 = 16 units.",
+    "What is the perimeter of a square with sides of 6 cm?",
+    "24 cm",
+    "12 cm",
+    "36 cm",
+    "A square has four equal sides, so add four sixes.",
+    "5"
+  ],
+  [
+    "Math",
+    "Mean",
+    "mean",
+    "Find the arithmetic mean by adding all values and dividing by how many values there are.",
+    "A single unusually high or low value can pull the mean toward it.",
+    "The mean of 2, 4 and 9 is 15 ÷ 3 = 5.",
+    "What is the mean of 3, 6 and 12?",
+    "7",
+    "6",
+    "21",
+    "The sum is 21 and there are three values.",
+    "5"
+  ],
+  [
+    "Math",
+    "Median",
+    "median",
+    "Order the data and find the middle value.",
+    "For an even count, average the two middle values.",
+    "The median of 1, 3, 9 and 10 is (3 + 9) ÷ 2 = 6.",
+    "What is the median of 9, 1 and 5?",
+    "5",
+    "9",
+    "1",
+    "The sorted list is 1, 5, 9.",
+    "5"
+  ],
+  [
+    "Math",
+    "Factors",
+    "factors",
+    "A positive factor divides a whole number evenly.",
+    "Factor pairs multiply to the target number.",
+    "The pairs 1 × 12, 2 × 6 and 3 × 4 give all positive factors of 12.",
+    "Which number is a factor of 28?",
+    "7",
+    "6",
+    "9",
+    "28 divided by 7 leaves no remainder.",
+    "5"
+  ],
+  [
+    "Math",
+    "Rates",
+    "rates",
+    "A unit rate compares a quantity to one unit of another quantity.",
+    "Divide by the number of units.",
+    "Four notebooks for $12 cost $3 per notebook.",
+    "Six tickets cost $48. How much is one ticket at the same rate?",
+    "$8",
+    "$6",
+    "$12",
+    "48 divided by 6 gives 8 dollars per ticket.",
+    "7"
+  ],
+  [
+    "Math",
+    "Proportions",
+    "proportions",
+    "A proportion says two ratios are equal.",
+    "Scale both parts by the same factor.",
+    "If 2 cups serve 4 people, 6 cups serve 12 at the same rate.",
+    "If 3 pens cost $6, what do 5 pens cost at the same rate?",
+    "$10",
+    "$8",
+    "$15",
+    "Each pen costs $2, so five cost $10.",
+    "7"
+  ],
+  [
+    "Math",
+    "Percent change",
+    "percent change",
+    "Divide the change by the original value and multiply by 100.",
+    "The starting value is the reference point.",
+    "A change from 50 to 60 is an increase of 10/50, or 20%.",
+    "A price rises from $40 to $50. What is the percent increase?",
+    "25%",
+    "20%",
+    "10%",
+    "The increase of $10 is one quarter of the original $40.",
+    "7"
+  ],
+  [
+    "Math",
+    "Negative numbers",
+    "negative numbers",
+    "Adding a negative number moves left on a number line.",
+    "Subtracting a negative moves right.",
+    "Starting at 2 and adding −5 lands at −3.",
+    "What is −3 minus −7?",
+    "4",
+    "−10",
+    "−4",
+    "Subtracting −7 is the same as adding 7.",
+    "7"
+  ],
+  [
+    "Math",
+    "Probability",
+    "probability",
+    "For equally likely outcomes, divide favorable outcomes by all possible outcomes.",
+    "Probabilities range from zero to one.",
+    "One of six faces of a standard fair die shows a 4, so its probability is 1/6.",
+    "What is the chance of an even number on a fair six-sided die?",
+    "1/2",
+    "1/3",
+    "1/6",
+    "Three of the six faces are even.",
+    "7"
+  ],
+  [
+    "Math",
+    "Distributive property",
+    "distributive property",
+    "Multiply every term inside parentheses by the outside factor.",
+    "Keep each sign with its term.",
+    "3(x + 4) expands to 3x + 12.",
+    "Which expression equals 2(x − 5)?",
+    "2x − 10",
+    "2x − 5",
+    "2x + 10",
+    "Multiply both x and −5 by 2.",
+    "7"
+  ],
+  [
+    "Math",
+    "Complementary angles",
+    "complementary angles",
+    "Complementary angles add up to 90 degrees.",
+    "Subtract the known angle from 90 to find its complement.",
+    "A 20° angle and a 70° angle are complementary.",
+    "What is the complement of 35°?",
+    "55°",
+    "65°",
+    "145°",
+    "90° minus 35° equals 55°.",
+    "7"
+  ],
+  [
+    "Math",
+    "Slope",
+    "slope",
+    "Slope measures vertical change divided by horizontal change.",
+    "Use the same order for both subtractions.",
+    "From (1, 2) to (3, 8), slope is (8 − 2)/(3 − 1) = 3.",
+    "What is the slope from (0, 1) to (2, 5)?",
+    "2",
+    "4",
+    "1/2",
+    "The rise is 4 and the run is 2.",
+    "9"
+  ],
+  [
+    "Math",
+    "Pythagorean theorem",
+    "pythagorean theorem",
+    "In a right triangle, the sum of the squares of the legs equals the square of the longest side.",
+    "First identify the side opposite the right angle. That is the hypotenuse.",
+    "With legs 3 and 4, the hypotenuse is √(9 + 16) = 5.",
+    "A right triangle has legs 6 and 8. How long is the hypotenuse?",
+    "10",
+    "14",
+    "100",
+    "The square root of 36 + 64 is 10.",
+    "9"
+  ],
+  [
+    "Math",
+    "Functions",
+    "functions",
+    "A function assigns exactly one output to each allowed input.",
+    "Different inputs may share an output.",
+    "For f(x) = x², both 2 and −2 give 4.",
+    "Which pair of assignments breaks the function rule?",
+    "1 maps to both 2 and 3",
+    "1 and 2 both map to 3",
+    "1 maps to 3 and 2 maps to 4",
+    "One input cannot have two different outputs.",
+    "9"
+  ],
+  [
+    "Math",
+    "Exponent rules",
+    "exponent rules",
+    "When multiplying powers with the same base, add their exponents.",
+    "This counts how many copies of the base are multiplied.",
+    "x² times x³ equals x⁵.",
+    "What is 2³ times 2⁴ written as one power of 2?",
+    "2⁷",
+    "2¹²",
+    "2¹",
+    "The product contains seven factors of 2.",
+    "9"
+  ],
+  [
+    "Math",
+    "Inequalities",
+    "inequalities",
+    "Multiplying or dividing both sides by a negative number reverses the inequality sign.",
+    "On a number line, multiplying by −1 reflects values across zero and reverses their order.",
+    "Dividing −2x > 8 by −2 gives x < −4.",
+    "Solve −3x < 12.",
+    "x > −4",
+    "x < −4",
+    "x > 4",
+    "Dividing by −3 changes less than to greater than.",
+    "9"
+  ],
+  [
+    "Math",
+    "Systems of equations",
+    "systems of equations",
+    "A solution to a system satisfies every equation.",
+    "Adding equations can cancel a variable.",
+    "Adding x + y = 8 and x − y = 2 gives 2x = 10, so x = 5 and y = 3.",
+    "If x + y = 6 and x − y = 2, what is x?",
+    "4",
+    "3",
+    "2",
+    "Adding gives 2x = 8, so x = 4.",
+    "9"
+  ],
+  [
+    "Science",
+    "Photosynthesis",
+    "how plants make food;how do plants make food;chlorophyll",
+    "Plants use light energy to turn water and carbon dioxide into sugars. They release oxygen in the process.",
+    "Roots absorb water and tiny openings in leaves let carbon dioxide in. Chlorophyll in chloroplasts absorbs light. The plant uses that energy to build sugars, which it can use for fuel or growth.",
+    "A growing tree gets much of the carbon in its wood from carbon dioxide in the air. The roots supply water and minerals.",
+    "Which gas supplies the carbon for a plant’s sugars?",
+    "Carbon dioxide",
+    "Oxygen",
+    "Nitrogen",
+    "Carbon dioxide enters the leaf and supplies the carbon atoms that become part of sugar.",
+    "7"
+  ],
+  [
+    "Science",
+    "Cellular respiration",
+    "aerobic respiration",
+    "Cells transfer energy from food into ATP, a molecule that powers cell activities.",
+    "In aerobic respiration, cells use oxygen to break down glucose. Carbon dioxide and water form. Most of the ATP in this process is made in mitochondria in plant and animal cells.",
+    "A plant can keep making ATP from stored sugar at night, when there is no sunlight for photosynthesis.",
+    "Which molecule supplies usable energy for cell activities?",
+    "ATP",
+    "Oxygen",
+    "Water",
+    "ATP transfers energy to processes such as muscle contraction.",
+    "7"
+  ],
+  [
+    "Science",
+    "Cells",
+    "cell structure;plant and animal cells",
+    "A cell is the smallest unit of life. Its parts carry out different jobs.",
+    "The membrane controls what moves in and out. The nucleus in most plant and animal cells contains DNA. Plant cells also have a rigid cell wall.",
+    "The cells in a green leaf contain chloroplasts that capture light energy.",
+    "Which structure controls what enters a cell?",
+    "Cell membrane",
+    "Nucleus",
+    "Chloroplast",
+    "The cell membrane forms a selective boundary around the cell.",
+    "7"
+  ],
+  [
+    "Science",
+    "Water cycle",
+    "evaporation;condensation;precipitation",
+    "Water moves among Earth’s surface, underground and the atmosphere.",
+    "Evaporation turns liquid water into vapor. As moist air cools, vapor can condense into droplets. Precipitation returns water to the surface, where it can flow away or soak into soil.",
+    "The drops on the outside of a cold glass come from water vapor in the surrounding air.",
+    "What turns water vapor into droplets?",
+    "Condensation",
+    "Evaporation",
+    "Runoff",
+    "Condensation changes a gas into a liquid.",
+    "7"
+  ],
+  [
+    "Science",
+    "Gravity",
+    "gravitational force",
+    "Gravity is the attraction between objects with mass.",
+    "More mass produces a stronger pull at the same distance. Increasing the distance between objects weakens the pull.",
+    "The Moon keeps moving forward while Earth’s gravity bends its path into an orbit.",
+    "What happens to gravitational attraction as distance increases, if both masses stay the same?",
+    "It weakens",
+    "It strengthens",
+    "It stays constant",
+    "Gravity gets weaker as objects move farther apart.",
+    "7"
+  ],
+  [
+    "Science",
+    "Food chains",
+    "food webs;producers and consumers",
+    "A food chain tracks energy from one organism to another. A food web connects several chains.",
+    "Producers such as grasses use sunlight to make sugars. Consumers get energy by eating other organisms. Arrows point toward the organism receiving the energy.",
+    "Grass → grasshopper → frog. The frog receives energy when it eats the grasshopper.",
+    "Which organism is the producer in this chain?",
+    "Grass",
+    "Grasshopper",
+    "Frog",
+    "Grass makes sugars using light energy.",
+    "7"
+  ],
+  [
+    "Science",
+    "States of matter",
+    "states of matter",
+    "Solids keep their shape.",
+    "Liquids flow and keep their volume. Gases spread to fill the space available.",
+    "Water takes the shape of a cup while an ice cube keeps its own shape.",
+    "Which state fills an entire closed container when left to spread?",
+    "Gas",
+    "Liquid",
+    "Solid",
+    "Gas particles move freely throughout the available space.",
+    "5"
+  ],
+  [
+    "Science",
+    "Magnets",
+    "magnets",
+    "Every ordinary bar magnet has a north and a south pole.",
+    "Like poles repel, and opposite poles attract.",
+    "Two north ends push apart even before the magnets touch.",
+    "Which pair of magnetic poles attracts?",
+    "North and south",
+    "North and north",
+    "South and south",
+    "Opposite poles pull together.",
+    "5"
+  ],
+  [
+    "Science",
+    "Seasons",
+    "seasons",
+    "Earth’s tilted axis changes how directly sunlight hits each hemisphere as Earth orbits the Sun.",
+    "The two hemispheres experience opposite seasons because they tilt toward the Sun at different times.",
+    "When the Northern Hemisphere tilts toward the Sun, it has longer days and more direct sunlight.",
+    "What causes the yearly pattern of seasons?",
+    "Earth’s tilt as it orbits",
+    "The phases of the Moon",
+    "Daily ocean tides",
+    "Tilt changes both day length and the angle of sunlight.",
+    "5"
+  ],
+  [
+    "Science",
+    "Moon phases",
+    "moon phases",
+    "Sunlight illuminates about half the Moon.",
+    "As it orbits Earth, our view of that lit half changes.",
+    "At full Moon the sunlit side faces us. At new Moon it faces mostly away.",
+    "What changes during the normal lunar phase cycle?",
+    "Our view of the sunlit half",
+    "The Moon’s actual size",
+    "The number of moons",
+    "The Moon moves around Earth, changing our viewing angle.",
+    "5"
+  ],
+  [
+    "Science",
+    "Sound",
+    "sound",
+    "Vibrations travel through matter as sound waves.",
+    "Faster vibrations produce higher pitches.",
+    "Shortening the vibrating air column of a flute usually raises its pitch.",
+    "Which change raises pitch?",
+    "Higher frequency",
+    "Lower frequency",
+    "Greater distance",
+    "Pitch depends mainly on the number of vibrations per second.",
+    "5"
+  ],
+  [
+    "Science",
+    "Reflection",
+    "reflection",
+    "Light bouncing off a surface is reflection.",
+    "Its incoming and outgoing angles match when measured from the perpendicular to the surface.",
+    "A ray arriving at 20° from the perpendicular reflects at 20°.",
+    "A ray arrives 35° from the perpendicular. What is its reflection angle?",
+    "35°",
+    "55°",
+    "70°",
+    "Both angles are measured from the same perpendicular line.",
+    "5"
+  ],
+  [
+    "Science",
+    "Habitats",
+    "habitats",
+    "A habitat provides the resources an organism needs to survive.",
+    "Different species need different combinations of shelter, food and water.",
+    "A pond provides water and vegetation for frogs and insects.",
+    "Which is a habitat for many frogs?",
+    "A freshwater pond",
+    "A food chain",
+    "A life cycle",
+    "A pond is a place where the animals can live and find resources.",
+    "5"
+  ],
+  [
+    "Science",
+    "Density",
+    "density",
+    "Density measures mass per unit volume.",
+    "Divide mass by volume and include the units.",
+    "A 60 g block occupying 20 cm³ has density 3 g/cm³.",
+    "A 40 g solid takes up 8 cm³. What is its density?",
+    "5 g/cm³",
+    "32 g/cm³",
+    "320 g/cm³",
+    "Divide 40 by 8 to obtain 5 grams per cubic centimeter.",
+    "7"
+  ],
+  [
+    "Science",
+    "Speed",
+    "speed",
+    "Average speed is the total distance traveled divided by the total time, including stops.",
+    "Choose matching units, such as meters and seconds, before dividing.",
+    "Traveling 60 km in 2 hours gives 30 km/h.",
+    "A runner covers 600 m in 120 s. What is the average speed?",
+    "5 m/s",
+    "2 m/s",
+    "60 m/s",
+    "600 divided by 120 equals 5.",
+    "7"
+  ],
+  [
+    "Science",
+    "Friction",
+    "friction",
+    "Friction opposes sliding or the tendency to slide between surfaces.",
+    "It can help you move by giving you traction.",
+    "A shoe pushes back against the ground. Friction pushes the shoe forward.",
+    "Which force helps a shoe grip pavement?",
+    "Friction",
+    "Magnetism",
+    "Buoyancy",
+    "Friction helps prevent slipping between shoe and pavement.",
+    "7"
+  ],
+  [
+    "Science",
+    "Conduction",
+    "conduction",
+    "Conduction transfers thermal energy through direct contact.",
+    "Energy flows from warmer regions toward cooler ones.",
+    "The handle of a metal spoon gradually warms in hot soup.",
+    "How does heat move along the metal handle?",
+    "Conduction",
+    "Evaporation",
+    "Condensation",
+    "Energy transfers through the material of the spoon.",
+    "7"
+  ],
+  [
+    "Science",
+    "Convection",
+    "convection",
+    "Convection transfers thermal energy through moving liquids or gases.",
+    "In many fluids, warm regions become less dense and rise.",
+    "Warm air rises above a radiator while cooler air moves in below.",
+    "Which process involves heat transfer by circulating air?",
+    "Convection",
+    "Reflection",
+    "Freezing",
+    "Air is a fluid that transports energy as it moves.",
+    "7"
+  ],
+  [
+    "Science",
+    "Atoms",
+    "atoms",
+    "Protons and neutrons form the nucleus of an atom.",
+    "Electrons occupy the surrounding region. The proton count identifies the element.",
+    "Carbon atoms have six protons, even when their neutron counts differ.",
+    "Which particle count determines an element’s identity?",
+    "Protons",
+    "Neutrons",
+    "All particles combined",
+    "The atomic number is the number of protons.",
+    "7"
+  ],
+  [
+    "Science",
+    "Electric circuits",
+    "electric circuits",
+    "A closed conducting path lets current flow from a power source through components.",
+    "Opening a switch breaks that path.",
+    "Opening a switch in a simple series circuit turns off the lamp.",
+    "What happens when the only path in a circuit breaks?",
+    "Current stops",
+    "Current doubles",
+    "The battery gains energy",
+    "An open circuit lacks a complete path for steady current.",
+    "7"
+  ],
+  [
+    "Science",
+    "Acceleration",
+    "acceleration",
+    "Acceleration is the change in velocity divided by elapsed time.",
+    "A change in direction also changes velocity.",
+    "A bike speeding up from 2 to 8 m/s in 3 s has average acceleration 2 m/s².",
+    "Velocity rises from 3 to 15 m/s in 4 s. What is average acceleration?",
+    "3 m/s²",
+    "4 m/s²",
+    "12 m/s²",
+    "Subtract 3 from 15 and divide the change by 4 seconds.",
+    "9"
+  ],
+  [
+    "Science",
+    "Newton’s second law",
+    "newton’s second law",
+    "Net force equals mass times acceleration.",
+    "Use kilograms for mass and meters per second squared for acceleration.",
+    "A 2 kg cart accelerating at 3 m/s² needs a net force of 6 N.",
+    "What net force accelerates 5 kg at 4 m/s²?",
+    "20 N",
+    "9 N",
+    "1.25 N",
+    "Multiply 5 kg by 4 m/s² to get 20 newtons.",
+    "9"
+  ],
+  [
+    "Science",
+    "Kinetic energy",
+    "kinetic energy",
+    "Energy of motion equals one half times mass times speed squared.",
+    "Doubling speed multiplies kinetic energy by four.",
+    "A 2 kg object moving at 3 m/s has 9 joules of kinetic energy.",
+    "At fixed mass, tripling speed multiplies kinetic energy by what factor?",
+    "9",
+    "3",
+    "6",
+    "The speed term is squared, so the multiplier is 3².",
+    "9"
+  ],
+  [
+    "Science",
+    "Conservation of mass",
+    "conservation of mass",
+    "In ordinary chemical reactions within a closed system, total mass stays constant.",
+    "Atoms rearrange into new combinations.",
+    "If gas forms in a sealed container, the gas still contributes to the mass.",
+    "A sealed system starts at 80 g. What is its mass after a chemical reaction?",
+    "80 g",
+    "40 g",
+    "160 g",
+    "No material left or entered the system.",
+    "9"
+  ],
+  [
+    "Science",
+    "Wave speed",
+    "wave speed",
+    "Wave speed equals frequency times wavelength.",
+    "Hertz measures cycles per second and wavelength measures distance per cycle.",
+    "A 4 Hz wave with a 2 m wavelength travels at 8 m/s.",
+    "What speed corresponds to 6 Hz and 3 m wavelength?",
+    "18 m/s",
+    "2 m/s",
+    "9 m/s",
+    "Six cycles per second times three meters per cycle gives 18 m/s.",
+    "9"
+  ],
+  [
+    "Science",
+    "Isotopes",
+    "isotopes",
+    "Isotopes belong to the same element but have different numbers of neutrons.",
+    "Mass number counts protons plus neutrons.",
+    "Carbon-12 and carbon-14 each have six protons. Their neutron counts are six and eight.",
+    "An atom has mass number 15 and 7 protons. How many neutrons does it have?",
+    "8",
+    "7",
+    "22",
+    "Subtract the seven protons from the fifteen particles in the nucleus.",
+    "9"
   ]
 ];
 const oxPick=$("oxLesson");
@@ -9372,6 +10517,211 @@ const oxLessonList=$("oxLessonList");
 function oxStudyMenu(){
   oxLessonList.hidden=oxMode.value!=="Tutor";
 }
+
+const ed=make("dialog","","bxd bg-shell");
+ed.id="oxStudyRoom";
+ed.setAttribute("aria-label","ONYX study room");
+ed.innerHTML=`
+<style>
+#oxStudyRoom{color:var(--text);background:var(--panel);width:min(730px,96vw);max-height:94dvh}
+#oxStudyRoom .edbody{overflow:auto;flex:1;padding:18px;overflow-wrap:anywhere;line-height:1.5}
+#oxStudyRoom .edrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+#oxStudyRoom .edbox{padding:15px;border:1px solid var(--border);background:var(--card);border-radius:14px;margin:12px 0}
+#oxStudyRoom .edlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:6px;max-height:29dvh;overflow:auto}
+#oxStudyRoom .edlist label{display:flex;align-items:center;gap:7px;background:var(--card);padding:8px;border-radius:8px;cursor:pointer}
+#oxStudyRoom input[type=checkbox]{min-width:17px;flex:none;width:17px;height:17px;accent-color:var(--accent)}
+#oxStudyRoom button.edchoice{display:block;width:100%;text-align:left;padding:15px;margin:10px 0;white-space:normal}
+#oxStudyRoom :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#oxStudyRoom button:disabled{opacity:.5;cursor:default}
+#oxStudyRoom progress{width:100%;accent-color:var(--accent)}
+#oxStudyRoom h3{font-size:21px;margin:8px 0}
+#oxStudyRoom .edmeta{font-size:13px;color:var(--muted)}
+#oxStudyRoom .bx-head{flex-wrap:wrap}
+</style>
+<div class="bx-head"><h2>ONYX · Study room</h2><button id="edClose">Close</button></div>
+<div class="edbody" tabindex="-1"></div>`;
+document.body.append(ed);
+const bodyEd=ed.querySelector(".edbody");
+const edKey="blaxk.onyx.study.v2."+oxOwner;
+const edGrades={"5":"Grades 5–6","7":"Grades 7–8","9":"Grades 9–10"};
+const edTitle=i=>oxLessons[i][1];
+const edIds=oxLessons.map((_,i)=>i);
+const edFilters=()=>({subject:"All subjects",grade:"All grades",length:"5",manual:false,chosen:new Set()});
+let edF=edFilters(),edStats={},edDisk=true,edRun=null;
+function edSync(id){
+  edRun=null;edF=edFilters();edStats={};edDisk=true;
+  if(ed.open)ed.close();
+  bodyEd.replaceChildren();
+  if(id!==oxOwner)return;
+  try{
+    const data=JSON.parse(localStorage.getItem(edKey)||"{}");
+    for(const i of edIds){
+      const r=data[i];
+      if(r&&Number.isSafeInteger(r.n)&&Number.isSafeInteger(r.ok)&&r.ok>=0&&r.ok<=r.n)
+        edStats[i]={n:r.n,ok:r.ok,miss:!!r.miss,seen:!!r.seen};
+    }
+  }catch{edDisk=false;}
+}
+function edSave(){
+  try{localStorage.setItem(edKey,JSON.stringify(edStats));edDisk=true;}
+  catch{edDisk=false;}
+}
+function edMark(i,right){
+  if(!oxAllowed())return;
+  const r=edStats[i]??={n:0,ok:0,seen:false,miss:false};
+  if(typeof right==="boolean"){
+    r.n++;if(right)r.ok++;r.miss=!right;
+  }else r.seen=true;
+  edSave();
+}
+function edShuffle(list){
+  const out=list.slice();
+  for(let i=out.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];
+  }
+  return out;
+}
+function edNode(tag,text="",cls="",root=bodyEd){
+  const node=make(tag,text,cls);root.append(node);return node;
+}
+function edButton(root,label,fn,cls=""){
+  const b=btn(label,()=>{if(ed.open&&oxAllowed()&&b.isConnected)fn();},cls);
+  root.append(b);return b;
+}
+function edView(title){
+  bodyEd.replaceChildren();bodyEd.scrollTop=0;
+  edNode("h3",title);bodyEd.focus();
+  if(!edDisk)edNode("p","Device storage is unavailable. Progress may not persist.");
+}
+function edSelect(root,label,values,value,fn){
+  const s=edNode("select","","",root);s.setAttribute("aria-label",label);
+  for(const v of values){const opt=edNode("option",v,"",s);opt.value=v;}
+  s.value=value;s.onchange=()=>fn(s.value);return s;
+}
+function edHome(){
+  edRun=null;edView("Build a practice set");
+  const row=edNode("div","","edrow");
+  const pool=edIds.filter(i=>(edF.subject==="All subjects"||oxLessons[i][0]===edF.subject)&&
+    (edF.grade==="All grades"||edGrades[oxLessons[i][11]]===edF.grade));
+  edSelect(row,"Subject",["All subjects",...new Set(oxLessons.map(r=>r[0]))],edF.subject,v=>{edF.subject=v;edHome();});
+  edSelect(row,"Suggested grade band",["All grades",...Object.values(edGrades)],edF.grade,v=>{edF.grade=v;edHome();});
+  edButton(row,"Progress",edProgress);
+  const size=edNode("div","","edrow");
+  edSelect(size,"Quiz length",["5","10","20","All selected"],edF.length,v=>{edF.length=v;update();});
+  edNode("span","questions","",size);
+  edButton(size,edF.manual?"Use filtered topics":"Choose topics",()=>{edF.manual=!edF.manual;edHome();});
+  const selected=()=>edF.manual?Array.from(edF.chosen):pool;
+  const msg=edNode("div","","edmeta");msg.setAttribute("role","status");
+  const buttons=edNode("div","","edrow");
+  const count=()=>edF.length==="All selected"?selected().length:Number(edF.length);
+  const go=edButton(buttons,"Start quiz",()=>edStart(edShuffle(selected()).slice(0,count())),"primary");
+  const flash=edButton(buttons,"Flashcards",()=>edCards(edShuffle(selected())));
+  function update(){
+    const n=selected().length;
+    go.disabled=!n||count()>n;flash.disabled=!n;
+    msg.textContent=n+" topics "+(edF.manual?"selected across filters":"available")+
+      (go.disabled?" · Add topics or choose All selected.":" · One question per topic.");
+  }
+  update();
+  if(edF.manual){
+    const tools=edNode("div","","edrow");
+    edButton(tools,"Add visible",()=>{pool.forEach(i=>edF.chosen.add(i));edHome();});
+    edButton(tools,"Clear picks",()=>{edF.chosen.clear();edHome();});
+    edNode("span","Picks stay selected when you change filters.","edmeta",tools);
+  }
+  const list=edNode("div","","edlist");
+  for(const i of pool){
+    if(edF.manual){
+      const label=edNode("label","","",list),check=edNode("input","","",label);
+      check.type="checkbox";check.checked=edF.chosen.has(i);
+      check.onchange=()=>{if(check.checked)edF.chosen.add(i);else edF.chosen.delete(i);update();};
+      edNode("span",edTitle(i),"",label);
+    }else edButton(list,edTitle(i),()=>edLesson(i));
+  }
+  edNode("p",edF.manual?"Select topics above to mix your own test.":"Choose a topic to read a lesson. Grade bands are suggestions.","edmeta");
+}
+function edLesson(i){
+  const r=oxLessons[i];edMark(i);
+  edView(r[1]);edNode("div",r[0]+" · "+edGrades[r[11]],"edmeta");
+  edNode("p",r[3]);edNode("p",r[4]);edNode("div","Example · "+r[5],"edbox");
+  const row=edNode("div","","edrow");
+  edButton(row,"Quiz me",()=>edStart([i]),"primary");edButton(row,"Back",edHome);
+}
+function edStart(ids){
+  if(!ids.length)return;
+  edRun={ids,answers:[]};edQuestion();
+}
+function edQuestion(){
+  const run=edRun,k=run.answers.length,i=run.ids[k],r=oxLessons[i];
+  edView("Question "+(k+1)+" of "+run.ids.length);
+  const bar=edNode("progress");bar.max=run.ids.length;bar.value=k;bar.setAttribute("aria-label","Questions answered");
+  edNode("div",r[0]+" · "+edGrades[r[11]],"edmeta");
+  edNode("h3",r[6]);
+  edShuffle(r.slice(7,10)).forEach((answer,j)=>edButton(bodyEd,"ABC"[j]+") "+answer,()=>{
+    if(edRun!==run||k!==run.answers.length)return;
+    run.answers.push(answer);
+    if(run.answers.length<run.ids.length)edQuestion();
+    else{
+      edRun=null;
+      run.ids.forEach((id,n)=>edMark(id,run.answers[n]===oxLessons[id][7]));
+      edResult(run);
+    }
+  },"edchoice"));
+  edButton(bodyEd,"End quiz",()=>{if(confirm("Discard this unfinished quiz?"))edHome();});
+}
+function edResult(run){
+  const total=run.ids.length,missed=run.ids.filter((i,k)=>oxLessons[i][7]!==run.answers[k]),score=total-missed.length;
+  edView(score+" / "+total+" correct · "+Math.round(score*100/total)+"%");
+  const actions=edNode("div","","edrow");
+  edButton(actions,"New set",edHome);
+  if(missed.length){
+    edButton(actions,"Retry missed",()=>edStart(edShuffle(missed)),"primary");
+    edButton(actions,"Study missed",()=>edCards(missed));
+  }else edNode("p","Every answer was correct.");
+  run.ids.forEach((i,k)=>{
+    if(!missed.includes(i))return;
+    const r=oxLessons[i],box=edNode("div","","edbox");
+    edNode("strong",r[6],"",box);
+    edNode("p","Your answer · "+run.answers[k],"",box);
+    edNode("p","Correct answer · "+r[7],"",box);edNode("p",r[10],"",box);
+  });
+}
+function edCards(ids,k=0,back=false){
+  const i=ids[k],r=oxLessons[i];
+  edView("Flashcard "+(k+1)+" of "+ids.length);
+  const box=edNode("div","","edbox");
+  edNode("h3",r[6],"",box);
+  if(back){edMark(i);edNode("strong",r[7],"",box);edNode("p",r[10],"",box);edNode("p",r[3],"edmeta",box);}
+  const row=edNode("div","","edrow");
+  edButton(row,"Previous",()=>edCards(ids,k-1)).disabled=!k;
+  edButton(row,back?"Hide answer":"Flip",()=>edCards(ids,k,!back),"primary");
+  edButton(row,k+1===ids.length?"Finish":"Next",()=>k+1===ids.length?edHome():edCards(ids,k+1));
+  edButton(row,"Back to sets",edHome);
+}
+function edProgress(){
+  edView("Study progress");
+  const missed=edIds.filter(i=>edStats[i]?.miss);
+  edNode("p","This browser stores lesson views and quiz scores for your account. Clear chat leaves these totals in place.","edmeta");
+  const row=edNode("div","","edrow");
+  edButton(row,"Back",edHome);
+  if(missed.length)edButton(row,"Retry missed ("+missed.length+")",()=>edStart(edShuffle(missed)),"primary");
+  for(const name of ["Overall",...new Set(oxLessons.map(r=>r[0]))]){
+    const ids=edIds.filter(i=>name==="Overall"||oxLessons[i][0]===name);
+    let views=0,n=0,ok=0;
+    for(const i of ids){const r=edStats[i];if(r){views+=Number(r.seen);n+=r.n;ok+=r.ok;}}
+    const box=edNode("div","","edbox");
+    edNode("strong",name,"",box);
+    edNode("div",views+" / "+ids.length+" topics viewed · "+(n?ok+" / "+n+" correct ("+Math.round(ok*100/n)+"%)":"No answers yet"),"",box);
+    const bar=edNode("progress","","",box);bar.max=ids.length;bar.value=views;bar.setAttribute("aria-label",name+" topics viewed");
+  }
+  edButton(bodyEd,"Reset progress",()=>{if(confirm("Erase all ONYX study totals for this account on this browser?")){edStats={};edSave();edProgress();}});
+}
+$("edOpen").onclick=()=>{
+  if(oxAllowed()&&!oxBusy&&onyxChat.open&&!ed.open){ed.showModal();edHome();}
+};
+$("edClose").onclick=()=>{if(!edRun||confirm("Discard this unfinished quiz?"))ed.close();};
+ed.addEventListener("cancel",e=>{if(edRun&&!confirm("Discard this unfinished quiz?"))e.preventDefault();});
+ed.addEventListener("close",()=>{if(!ed.open){edRun=null;bodyEd.replaceChildren();}});
 
 const oxIndex=new Map();
 let oxSection;
@@ -9389,12 +10739,18 @@ for(const [id,item] of oxLessons.entries()){
 }
 function oxStudy(q){
   const key=oxCompact(q);
+  if(/^(?:quiz me|give me a quiz|start quiz|practice test) (?:with |on )?(5|10|20)(?: questions)?$/.test(key)){
+    const n=Number(key.match(/\d+/)[0]);
+    if(!ed.open){ed.showModal();edStart(edShuffle(edIds).slice(0,n));}
+    return "Started a mixed quiz with "+n+" questions.";
+  }
   const last=oxPairs.at(-1)?.[1]||"";
   const pos=oxLessons.findIndex(row=>last.startsWith(row[0]+" · "+row[1]+"\n"));
   const pick=key.match(/^(?:answer |option |i choose |the answer is )?([abc])$/);
   if(pos>=0 && last.includes("\nQuick check\n") && !last.includes("\nAnswer review\n")){
     const row=oxLessons[pos],options=last.split("\n").filter(line=>/^[ABC]\) /.test(line));
-    const selected=pick?"abc".indexOf(pick[1]):options.findIndex(line=>oxCompact(line.slice(3))===key);
+    const clean=v=>v.toLowerCase().trim().replace(/−/g,"-").replace(/\s+/g," ").replace(/[.!?]$/,"");
+    const selected=pick?"abc".indexOf(pick[1]):options.findIndex(line=>clean(line.slice(3))===clean(q));
     if(selected>=0 && options.length===3){
       const right=options.findIndex(line=>line.slice(3)===row[7]);
       if(right>=0)return row[0]+" · "+row[1]+"\nAnswer review\n"+
@@ -9402,7 +10758,7 @@ function oxStudy(q){
     }
   }
   if(/^(?:lessons|topics|show lessons|list lessons|what can i study|education)$/.test(key))
-    return "ONYX Education 1.0\n"+[...new Set(oxLessons.map(row=>row[0]))].map(subject=>
+    return "ONYX Education 2.0\n"+[...new Set(oxLessons.map(row=>row[0]))].map(subject=>
       subject+" · "+oxLessons.filter(row=>row[0]===subject).map(row=>row[1]).join(", ")).join("\n\n")+
       "\n\nChoose Tutor for the lesson menu or type “Explain photosynthesis”.";
   const quiz=/^(?:quiz me|test me|quiz)(?: |$)/.test(key);
@@ -9437,8 +10793,12 @@ function oxStudyReply(q){
   const a=oxStudy(q);
   if(a===null)return false;
   const id=oxLessons.findIndex(r=>a.startsWith(r[0]+" · "+r[1]+"\n"));
-  if(id>=0)oxPick.value=String(id);
-  oxRecord(q,a,"ONYX Education 1.0 · Prepared lesson");
+  if(id>=0){
+    oxPick.value=String(id);
+    if(a.includes("\nAnswer review\n"))edMark(id,a.includes("\nCorrect! "));
+    else if(!a.includes("\nQuick check\n"))edMark(id);
+  }
+  oxRecord(q,a,"ONYX Education 2.0 · Prepared lesson");
   return true;
 }
 function oxChoose(quiz){
@@ -9493,7 +10853,7 @@ function oxLocal(q){
     return "I’m ONYX, the BLAXK AI assistant. I’m software, so I don’t have a human age or professional credentials.";
   if(/^(?:whats|what is) your favorite /.test(t))return "I don’t have personal favorites, but I can help you compare options.";
   if(/^(?:help|onyx help|what can you do)$/.test(t))
-    return "Type “lessons” for 24 topics, ask about BLAXK or type an equation. Try “How do I join a group?” or “Show my favorites.” Clear chat removes this tab’s ONYX history and favorites.";
+    return "Type “lessons” for 104 topics, ask about BLAXK or type an equation. Try “How do I join a group?” or “Show my favorites.” Clear chat removes this tab’s ONYX history and favorites.";
   if(/^(?:what is|whats) blaxk$/.test(t))return "BLAXK is a site with shortcuts, friends, messages and groups. I can explain the controls, but I can’t access your other chats.";
   if(/\b(?:onyx safety|group reports)\b/.test(t))return "Staff can use ONYX Safety to prioritize pending reports. Open Group reports to review the evidence. Report counts alone don’t prove a violation.";
   if(/\b(?:report a message|report someone|report a user|report a group message)\b/.test(t))return "In a group or DM, choose Report beside the message, pick a reason and send the report for staff review.";
@@ -9600,7 +10960,7 @@ function oxRender() {
 function oxSetBusy(value) {
   oxBusy = value;
   oxMode.disabled=value;
-  oxPick.disabled=oxQuiz.disabled=$("oxLearn").disabled=value;
+  oxPick.disabled=$("edOpen").disabled=oxQuiz.disabled=$("oxLearn").disabled=value;
   oxSend.hidden = value;
   oxStop.hidden = !value;
   onyxInput.disabled = value;
@@ -9631,6 +10991,7 @@ function oxAccount(id) {
     if (onyxChat.open) onyxChat.close();
     if (id !== oxOwner || oxUser === oxOwner) oxSave();
     oxUser = id;
+    edSync(id);
     oxConsent = false;
     if (oxUser === oxOwner) {
       oxRestore();
@@ -9654,6 +11015,7 @@ function openOnyx() {
 $("onyxClose").onclick = () => onyxChat.close();
 onyxChat.addEventListener("close", () => {
   if (onyxChat.open) return;
+  if(ed.open)ed.close();
   if (oxBusy) oxHalt();
   onyxInput.value = "";
   oxRender();
@@ -10032,7 +11394,6 @@ onyxChat.querySelector("form").onsubmit = e => {
   oxStart(q);
 };
 // End ONYX preview
-
   const unseen=make("span","","bx-badge"),incoming=make("span","","bx-badge");
   main.append(unseen,incoming);$("bxOpenFriends").after(main);
   let staff=false,interest="";
