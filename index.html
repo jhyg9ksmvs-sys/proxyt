@@ -8980,6 +8980,11 @@ onyxChat.innerHTML = `
     #onyxChat .oxBubble strong { display:block;font-size:13px;margin-bottom:5px }
     #onyxStop[hidden],#onyxSend[hidden],#onyxButton[hidden] { display:none!important }
     #onyxState { padding:0 14px 8px;font-size:13px }
+    #oxLessonList[hidden]{display:none!important}
+    #oxLessonList{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+    #oxLessonList select{flex:1 1 130px}
+    #onyxChat .bg-info{max-height:30dvh;overflow:auto}
+    #onyxChat .oxBubble{line-height:1.5}
   </style>
   <div class="bx-head">
     <h2 id="onyxTitle">✦ ONYX</h2>
@@ -8989,11 +8994,16 @@ onyxChat.innerHTML = `
   <div class="bg-info">
     <label>Mode <select id="oxMode"><option>Casual</option><option>Professional</option><option>Tutor</option><option>Coding</option></select></label>
     <button type="button" id="oxMemory">My favorites</button>
+    <div id="oxLessonList" hidden>
+      <select id="oxLesson" aria-label="Choose a lesson" style="max-width:100%;min-width:0"><option value="">Choose a lesson</option></select>
+      <button type="button" id="oxLearn">Learn</button>
+      <button type="button" id="oxQuiz">Quiz me</button>
+    </div>
     <div>Owner preview · Keep personal details out. Check answers and code before use.</div>
     <div id="onyxPrivacy"></div>
   </div>
   <div class="bx-scroll" id="onyxMessages" role="log">
-    <h3>What can I help with?</h3><p>Try “My favorite color is dark red”, “How do I join a group?” or “2x + 5 = 15”.</p>
+    <h3>What can I help with?</h3><p>Try “Explain photosynthesis” or “2x + 5 = 15”. Select Tutor for 24 lessons and quizzes.</p>
   </div>
   <div id="onyxState" role="status"></div>
   <form class="oxBar">
@@ -9041,9 +9051,410 @@ const oxModes = {
 const oxMode=$("oxMode");
 const oxTopics=["color","game","sport","subject","food","animal","song","movie","book","programming language"];
 let oxPrefs={};
+// ONYX Education 1.0. Lessons and quizzes stay in this browser.
+const oxLessons=[
+  [
+    "Science",
+    "Photosynthesis",
+    "how plants make food;how do plants make food;chlorophyll",
+    "Plants use light energy to turn water and carbon dioxide into sugars. They release oxygen in the process.",
+    "Roots absorb water and tiny openings in leaves let carbon dioxide in. Chlorophyll in chloroplasts absorbs light. The plant uses that energy to build sugars, which it can use for fuel or growth.",
+    "A growing tree gets much of the carbon in its wood from carbon dioxide in the air. The roots supply water and minerals.",
+    "Which gas supplies the carbon for a plant’s sugars?",
+    "Carbon dioxide",
+    "Oxygen",
+    "Nitrogen",
+    "Carbon dioxide enters the leaf and supplies the carbon atoms that become part of sugar."
+  ],
+  [
+    "Science",
+    "Cellular respiration",
+    "aerobic respiration",
+    "Cells transfer energy from food into ATP, a molecule that powers cell activities.",
+    "In aerobic respiration, cells use oxygen to break down glucose. Carbon dioxide and water form. Most of the ATP in this process is made in mitochondria in plant and animal cells.",
+    "A plant can keep making ATP from stored sugar at night, when there is no sunlight for photosynthesis.",
+    "Which molecule supplies usable energy for cell activities?",
+    "ATP",
+    "Oxygen",
+    "Water",
+    "ATP transfers energy to processes such as muscle contraction."
+  ],
+  [
+    "Science",
+    "Cells",
+    "cell structure;plant and animal cells",
+    "A cell is the smallest unit of life. Its parts carry out different jobs.",
+    "The membrane controls what moves in and out. The nucleus in most plant and animal cells contains DNA. Plant cells also have a rigid cell wall.",
+    "The cells in a green leaf contain chloroplasts that capture light energy.",
+    "Which structure controls what enters a cell?",
+    "Cell membrane",
+    "Nucleus",
+    "Chloroplast",
+    "The cell membrane forms a selective boundary around the cell."
+  ],
+  [
+    "Science",
+    "Water cycle",
+    "evaporation;condensation;precipitation",
+    "Water moves among Earth’s surface, underground and the atmosphere.",
+    "Evaporation turns liquid water into vapor. As moist air cools, vapor can condense into droplets. Precipitation returns water to the surface, where it can flow away or soak into soil.",
+    "The drops on the outside of a cold glass come from water vapor in the surrounding air.",
+    "What turns water vapor into droplets?",
+    "Condensation",
+    "Evaporation",
+    "Runoff",
+    "Condensation changes a gas into a liquid."
+  ],
+  [
+    "Science",
+    "Gravity",
+    "gravitational force",
+    "Gravity is the attraction between objects with mass.",
+    "More mass produces a stronger pull at the same distance. Increasing the distance between objects weakens the pull.",
+    "The Moon keeps moving forward while Earth’s gravity bends its path into an orbit.",
+    "What happens to gravitational attraction as distance increases, if both masses stay the same?",
+    "It weakens",
+    "It strengthens",
+    "It stays constant",
+    "Gravity gets weaker as objects move farther apart."
+  ],
+  [
+    "Science",
+    "Food chains",
+    "food webs;producers and consumers",
+    "A food chain tracks energy from one organism to another. A food web connects several chains.",
+    "Producers such as grasses use sunlight to make sugars. Consumers get energy by eating other organisms. Arrows point toward the organism receiving the energy.",
+    "Grass → grasshopper → frog. The frog receives energy when it eats the grasshopper.",
+    "Which organism is the producer in this chain?",
+    "Grass",
+    "Grasshopper",
+    "Frog",
+    "Grass makes sugars using light energy."
+  ],
+  [
+    "History",
+    "American Revolution",
+    "revolutionary war;american war of independence",
+    "Thirteen British colonies in North America fought to become independent from Britain.",
+    "Disputes over taxation and political power helped fuel the conflict. Fighting began in 1775. The colonies declared independence in 1776. Britain recognized American independence in the Treaty of Paris in 1783.",
+    "The slogan “no taxation without representation” expressed anger that colonists lacked elected representatives in Parliament.",
+    "Which event happened first?",
+    "Fighting began in 1775",
+    "Independence was declared in 1776",
+    "Britain recognized independence in 1783",
+    "Fighting started a year before the Declaration of Independence."
+  ],
+  [
+    "History",
+    "Civil War",
+    "american civil war;us civil war",
+    "The US Civil War lasted from 1861 to 1865. Slavery was central to the Southern states’ decision to secede.",
+    "Eleven Southern states formed the Confederacy. The Union fought to preserve the country, and ending slavery became a Union war aim. The Union won.",
+    "The Thirteenth Amendment abolished slavery in the US in 1865, with an exception for punishment after conviction of a crime.",
+    "What issue was central to secession?",
+    "Slavery",
+    "Space travel",
+    "Voting age",
+    "Seceding states sought to protect slavery."
+  ],
+  [
+    "History",
+    "Industrial Revolution",
+    "industrialization",
+    "The Industrial Revolution changed how people made goods by shifting much production to machines and factories.",
+    "Beginning in Britain in the 1700s, new machinery and power sources increased production. Many people moved to cities for work, often facing unsafe factory conditions.",
+    "A water-powered spinning machine could spin many threads at once.",
+    "Which change illustrates industrialization?",
+    "Making cloth with powered machines",
+    "Writing a diary",
+    "Planting a home garden",
+    "Powered machines changed how quickly factories could make goods."
+  ],
+  [
+    "History",
+    "Ancient Egypt",
+    "nile river",
+    "The Nile helped ancient Egyptian communities grow crops in a dry region.",
+    "Seasonal flooding deposited fertile sediment near the river. Farmers used irrigation to move water to fields. The river also helped people transport goods.",
+    "A farmer could grow grain beside the Nile even when little rain fell nearby.",
+    "How did flooding help farmers?",
+    "It deposited fertile sediment",
+    "It removed the need for water",
+    "It turned crops into stone",
+    "Floodwaters left sediment that supported crop growth."
+  ],
+  [
+    "History",
+    "Primary sources",
+    "secondary sources;primary and secondary sources",
+    "A primary source offers direct evidence about a topic. A secondary source interprets evidence.",
+    "Ask who created the source, when and why. Its role depends on your research question. Direct evidence can still contain bias.",
+    "For a study of a battle, a soldier’s diary from that day is a primary source. A later textbook discussing the battle is usually secondary.",
+    "Which gives firsthand evidence about the battle?",
+    "A participant’s diary",
+    "A modern textbook summary",
+    "A later historian’s overview",
+    "The participant recorded their own experience."
+  ],
+  [
+    "History",
+    "Branches of government",
+    "three branches of government;checks and balances",
+    "The US federal government divides power among legislative, executive and judicial branches.",
+    "Congress makes laws. The executive branch carries them out. Federal courts interpret laws in cases. Checks and balances let branches limit each other’s power.",
+    "The president can veto a bill. Congress can override the veto with a two-thirds vote in each chamber.",
+    "Which branch includes Congress?",
+    "Legislative",
+    "Executive",
+    "Judicial",
+    "Congress is the federal lawmaking body."
+  ],
+  [
+    "English",
+    "Similes and metaphors",
+    "simile;metaphor;similes;metaphors",
+    "A simile compares things using words such as “like” or “as.” A metaphor describes one thing as another.",
+    "Find the two things being compared. Then ask what quality they share and what the comparison helps you picture.",
+    "“The room was like an oven” is a simile. “The room was an oven” is a metaphor. Both suggest heat.",
+    "Which sentence uses a metaphor?",
+    "The hallway was a river of students.",
+    "The hallway was like a river.",
+    "The hallway was crowded.",
+    "The metaphor calls the hallway a river directly."
+  ],
+  [
+    "English",
+    "Main idea",
+    "central idea;supporting details",
+    "The main idea is the most important point a passage makes about its topic.",
+    "Name the topic, look for details that fit together, then state the point those details support.",
+    "A passage describes how trees shade sidewalks and cool buildings. Its main idea could be that trees help cool cities.",
+    "Which detail supports the idea that trees cool cities?",
+    "Leaves shade hot pavement.",
+    "Trees have roots.",
+    "Some trees bear fruit.",
+    "Shade helps keep pavement cooler."
+  ],
+  [
+    "English",
+    "Theme",
+    "literary theme",
+    "A theme is a broader message a story explores.",
+    "Look at a character’s choices, their consequences and how the character changes. Express the theme as a complete idea.",
+    "A student struggles with flute solos, practices daily and performs confidently. A possible theme is that persistence builds confidence.",
+    "Which is a theme rather than a topic?",
+    "Practice can build confidence.",
+    "Music",
+    "A flute",
+    "A theme says something about the topic."
+  ],
+  [
+    "English",
+    "Parts of speech",
+    "nouns;verbs;adjectives;adverbs",
+    "Parts of speech describe the jobs words do in a sentence.",
+    "A noun names something. A verb expresses action or a state. An adjective describes a noun. An adverb can describe how an action happens.",
+    "In “The quick fox jumped silently,” fox is a noun, quick is an adjective, jumped is a verb and silently is an adverb.",
+    "Which word tells how the fox jumped?",
+    "Silently",
+    "Quick",
+    "Fox",
+    "Silently modifies the verb jumped."
+  ],
+  [
+    "English",
+    "Inference",
+    "inferences;making an inference",
+    "An inference is a conclusion based on clues and what you already know.",
+    "Find a detail, connect it to prior knowledge and check whether your conclusion fits the other evidence.",
+    "A person enters with a wet umbrella and muddy shoes. You can infer it may be raining outside.",
+    "Which clue best supports the rain inference?",
+    "A wet umbrella",
+    "A blue shirt",
+    "A long hallway",
+    "An umbrella often gets wet when used in rain."
+  ],
+  [
+    "English",
+    "Thesis statements",
+    "thesis;thesis statement",
+    "A thesis states the main claim or point of an essay.",
+    "Narrow the topic, take a clear position and choose reasons you can support with evidence.",
+    "“Schools should offer chess clubs because they give students practice in planning and teamwork” is a claim with reasons.",
+    "Which is a claim you could support in an essay?",
+    "Schools should offer chess clubs.",
+    "Chess clubs",
+    "What is chess?",
+    "The statement takes a position that evidence can support."
+  ],
+  [
+    "Geography",
+    "Latitude and longitude",
+    "latitude;longitude;coordinates",
+    "Latitude tells how far north or south a place is in degrees. Longitude tells how far east or west.",
+    "Latitude starts at the Equator. Longitude starts at the prime meridian. Write latitude first in a coordinate pair.",
+    "At 30° N, 80° W, the first number places you north of the Equator and the second places you west of the prime meridian.",
+    "What is the latitude of the Equator?",
+    "0°",
+    "90° N",
+    "180°",
+    "Latitude is measured from the Equator."
+  ],
+  [
+    "Geography",
+    "Weather and climate",
+    "weather vs climate;climate;weather",
+    "Weather describes short-term conditions. Climate describes long-term patterns in a place.",
+    "A forecast covers a particular time. Climate summaries often use 30 years of observations to describe typical conditions and variation.",
+    "A rainy afternoon is weather. A region’s usual rainy season is part of its climate.",
+    "Which describes climate?",
+    "Summers are usually humid here.",
+    "It rained this morning.",
+    "A storm starts at noon.",
+    "A usual seasonal pattern describes many years."
+  ],
+  [
+    "Geography",
+    "Plate tectonics",
+    "tectonic plates",
+    "Earth’s rigid outer layer is divided into slowly moving plates.",
+    "At boundaries, plates move apart, push together or slide past one another. Their motion can create mountains, volcanoes and earthquakes.",
+    "The Himalayas formed as the Indian and Eurasian plates collided.",
+    "Which motion helped form the Himalayas?",
+    "Collision",
+    "Moving apart",
+    "No motion",
+    "Colliding continental plates can push rock upward."
+  ],
+  [
+    "Geography",
+    "Erosion and weathering",
+    "weathering;erosion;deposition",
+    "Weathering breaks rock down. Erosion moves the pieces. Deposition leaves them in a new place.",
+    "Water, wind, ice and gravity can move sediment. When moving water slows, it can drop some of its load.",
+    "Ice cracks a rock, a stream carries away fragments, and sand settles on a riverbank.",
+    "What is sediment settling on a riverbank called?",
+    "Deposition",
+    "Weathering",
+    "Erosion",
+    "Deposition happens when transported material settles."
+  ],
+  [
+    "Geography",
+    "Map scale",
+    "map scales",
+    "A map scale connects distance on a map to distance in the real world.",
+    "Find how much real distance one map unit represents. Multiply that by the distance measured on the map.",
+    "If 1 cm represents 5 km, then 3 cm represents 3 × 5 = 15 km.",
+    "At that scale, how far is 4 cm?",
+    "20 km",
+    "9 km",
+    "1 km",
+    "Multiply 4 by 5 km to get 20 km."
+  ],
+  [
+    "Geography",
+    "Continents and oceans",
+    "continents;oceans",
+    "A common school model groups Earth’s land into seven continents and its ocean water into five named oceans.",
+    "The continents are Africa, Antarctica, Asia, Australia, Europe, North America and South America. The oceans are the Pacific, Atlantic, Indian, Southern and Arctic.",
+    "The Atlantic Ocean lies between the Americas and Europe and Africa.",
+    "Which ocean lies between South America and Africa?",
+    "Atlantic",
+    "Pacific",
+    "Arctic",
+    "The Atlantic borders eastern South America and western Africa."
+  ]
+];
+const oxPick=$("oxLesson");
+const oxQuiz=$("oxQuiz");
+const oxLessonList=$("oxLessonList");
+function oxStudyMenu(){
+  oxLessonList.hidden=oxMode.value!=="Tutor";
+}
+
+const oxIndex=new Map();
+let oxSection;
+for(const [id,item] of oxLessons.entries()){
+  const [subject,name,aliases]=item;
+  if(!oxSection||oxSection.label!==subject){
+    oxSection=document.createElement("optgroup");
+    oxSection.label=subject;
+    oxPick.append(oxSection);
+  }
+  const option=document.createElement("option");
+  option.value=String(id);option.textContent=name;
+  oxSection.append(option);
+  for(const alias of [name,...aliases.split(";")])oxIndex.set(oxCompact(alias),id);
+}
+function oxStudy(q){
+  const key=oxCompact(q);
+  const last=oxPairs.at(-1)?.[1]||"";
+  const pos=oxLessons.findIndex(row=>last.startsWith(row[0]+" · "+row[1]+"\n"));
+  const pick=key.match(/^(?:answer |option |i choose |the answer is )?([abc])$/);
+  if(pos>=0 && last.includes("\nQuick check\n") && !last.includes("\nAnswer review\n")){
+    const row=oxLessons[pos],options=last.split("\n").filter(line=>/^[ABC]\) /.test(line));
+    const selected=pick?"abc".indexOf(pick[1]):options.findIndex(line=>oxCompact(line.slice(3))===key);
+    if(selected>=0 && options.length===3){
+      const right=options.findIndex(line=>line.slice(3)===row[7]);
+      if(right>=0)return row[0]+" · "+row[1]+"\nAnswer review\n"+
+        (selected===right?"Correct! ":"The correct choice is ")+options[right]+"\n"+row[10];
+    }
+  }
+  if(/^(?:lessons|topics|show lessons|list lessons|what can i study|education)$/.test(key))
+    return "ONYX Education 1.0\n"+[...new Set(oxLessons.map(row=>row[0]))].map(subject=>
+      subject+" · "+oxLessons.filter(row=>row[0]===subject).map(row=>row[1]).join(", ")).join("\n\n")+
+      "\n\nChoose Tutor for the lesson menu or type “Explain photosynthesis”.";
+  const quiz=/^(?:quiz me|test me|quiz)(?: |$)/.test(key);
+  const example=/^(?:give (?:me )?an example|example)(?: of)?(?: |$)/.test(key);
+  const topic=key.replace(/^(?:quiz me|test me|quiz)(?: on| about)? ?/,"")
+    .replace(/^(?:give (?:me )?an example|example)(?: of)? ?/,"")
+    .replace(/^(?:can you |could you |please )?(?:explain|describe|define|teach me about|teach me|tell me about|what is|whats|what are|how does|how do|how did|what was|who was|what is the difference between|whats the difference between) /,"")
+    .replace(/^(?:the difference between |the |a |an )/,"")
+    .replace(/ (?:work|works|mean|please|in simple terms|in simple words|for beginners|like i.*|as if i.*|for (?:a )?\d+.*|at a \d+.*|in \d+.*)$/,"").trim();
+  const follow=/^(?:quiz me|test me|quiz|example|give (?:me )?an example|show lesson|explain again|explain it again|simplify that|make it simpler|explain it simply)$/.test(key);
+  const idx=follow?pos:(oxIndex.get(topic)??oxIndex.get(key));
+  if(idx==null||idx<0){
+    if(quiz)return "Choose a topic first. Try “Quiz me on photosynthesis” or type “lessons”.";
+    return null;
+  }
+
+  const row=oxLessons[idx];
+  const heading=row[0]+" · "+row[1]+"\n";
+  if(quiz){
+    const choices=row.slice(7,10);
+    for(let i=2;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [choices[i],choices[j]]=[choices[j],choices[i]];
+    }
+    return heading+"Quick check\n"+row[6]+"\n"+choices.map((a,i)=>"ABC"[i]+") "+a).join("\n")+"\nReply A, B or C.";
+  }
+  if(example)return heading+row[5];
+  if(/^(?:make it simpler|simplify that|explain it simply)$/.test(key))return heading+row[3];
+  return heading+row[3]+"\n\n"+row[4]+"\n\nExample\n"+row[5]+"\n\nType “quiz me” to practice.";
+}
+function oxStudyReply(q){
+  const a=oxStudy(q);
+  if(a===null)return false;
+  const id=oxLessons.findIndex(r=>a.startsWith(r[0]+" · "+r[1]+"\n"));
+  if(id>=0)oxPick.value=String(id);
+  oxRecord(q,a,"ONYX Education 1.0 · Prepared lesson");
+  return true;
+}
+function oxChoose(quiz){
+  if(oxBusy||!oxAllowed()||!onyxChat.open)return;
+  if(onyxInput.value.trim()){oxState.textContent="Send or clear your draft first.";return;}
+  if(!oxPick.value){oxState.textContent="Choose a lesson first.";return;}
+  const row=oxLessons[Number(oxPick.value)];
+  if(row)oxStudyReply((quiz?"Quiz me on ":"Explain ")+row[1]);
+}
+$("oxLearn").onclick=()=>oxChoose(false);
+oxQuiz.onclick=()=>oxChoose(true);
+
 function oxDefaults(){
+  oxPick.value="";
   oxPrefs={};
-  oxMode.value="Casual";
+  oxMode.value="Casual";oxStudyMenu();
 }
 function oxCompact(s){
   return s.toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
@@ -9082,7 +9493,7 @@ function oxLocal(q){
     return "I’m ONYX, the BLAXK AI assistant. I’m software, so I don’t have a human age or professional credentials.";
   if(/^(?:whats|what is) your favorite /.test(t))return "I don’t have personal favorites, but I can help you compare options.";
   if(/^(?:help|onyx help|what can you do)$/.test(t))
-    return "Ask about BLAXK, type an equation, or choose a mode. Try “How do I join a group?” or “Show my favorites.” Clear chat removes this tab’s ONYX history and favorites.";
+    return "Type “lessons” for 24 topics, ask about BLAXK or type an equation. Try “How do I join a group?” or “Show my favorites.” Clear chat removes this tab’s ONYX history and favorites.";
   if(/^(?:what is|whats) blaxk$/.test(t))return "BLAXK is a site with shortcuts, friends, messages and groups. I can explain the controls, but I can’t access your other chats.";
   if(/\b(?:onyx safety|group reports)\b/.test(t))return "Staff can use ONYX Safety to prioritize pending reports. Open Group reports to review the evidence. Report counts alone don’t prove a violation.";
   if(/\b(?:report a message|report someone|report a user|report a group message)\b/.test(t))return "In a group or DM, choose Report beside the message, pick a reason and send the report for staff review.";
@@ -9111,6 +9522,7 @@ function oxPrompt(question){
   let budget=1250;
   for(const [q,a] of oxPairs.slice(-6).reverse()){
     if(budget<100)break;
+    if(oxLessons.some(row=>a.startsWith(row[0]+" · "+row[1]+"\n")))continue;
     const u=q.slice(0,Math.min(180,budget/2)),r=a.slice(0,Math.min(260,budget-u.length));
     prior.unshift({role:"user",content:u},{role:"assistant",content:r});budget-=u.length+r.length;
   }
@@ -9142,6 +9554,7 @@ function oxClean(raw){
 }
 
 oxMode.onchange=()=>{
+  oxStudyMenu();
   oxSave();
   oxState.textContent=oxMode.value+" mode selected.";
 };
@@ -9187,6 +9600,7 @@ function oxRender() {
 function oxSetBusy(value) {
   oxBusy = value;
   oxMode.disabled=value;
+  oxPick.disabled=oxQuiz.disabled=$("oxLearn").disabled=value;
   oxSend.hidden = value;
   oxStop.hidden = !value;
   onyxInput.disabled = value;
@@ -9231,10 +9645,11 @@ supabaseClient.auth.onAuthStateChange((event,session) => {
 });
 function openOnyx() {
   if (!oxAllowed()) return;
+  oxStudyMenu();
   onyxChat.showModal();
   oxRender();
   onyxInput.focus();
-  if (oxConsent && !oxReady && !oxBusy) oxStart(null);
+  // The local AI starts on demand so lessons work without loading model weights.
 }
 $("onyxClose").onclick = () => onyxChat.close();
 onyxChat.addEventListener("close", () => {
@@ -9317,7 +9732,7 @@ function oxStart(question) {
       oxSetBusy(false);
       oxState.textContent = question ? "" : "Ready";
       if (data.type === "reply" && question) {
-        oxRecord(question,oxClean(data.text),oxMode.value+" · Local AI");
+        oxRecord(question,oxClean(data.text),oxMode.value+" · Local AI · Check facts");
       }
       onyxInput.focus();
     };
@@ -9345,6 +9760,7 @@ onyxChat.querySelector("form").onsubmit = e => {
     oxState.textContent = "This preview skips sensitive topics and possible personal details. That message wasn’t saved.";
     return;
   }
+  if(oxStudyReply(q))return;
   const builtIn=oxLocal(q);
   if(builtIn!==null){
     oxRecord(q,builtIn,"ONYX · Built-in");
@@ -9607,7 +10023,7 @@ onyxChat.querySelector("form").onsubmit = e => {
 }
 // End ONYX calculator
   if (!oxConsent) {
-    if (!confirm("Allow ONYX to load on opening this chat? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
+    if (!confirm("Load the local AI for questions outside the built-in answers? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
     oxConsent = true;
     try { localStorage.setItem(oxPermission,"yes"); } catch {}
   }
