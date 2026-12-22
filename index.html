@@ -8964,253 +8964,285 @@ setTimeout(() => {
   const list=$("bgList"),status=$("bgStatus"),nav=$("bgNav"),feed=$("bgFeed"),posts=$("bgPosts"),draft=$("bgDraft");
   const feedback=$("bgFeedback"),options=$("bgOptionsList"),note=$("bgNote"),older=$("bgOlder"),jump=$("bgJump");
   const main=btn("Groups",()=>openLobby("mine"),"primary");main.id="bgMain";
-  const onyxButton = btn("✦ ONYX", () => {
-  document.getElementById("onyxChat").showModal();
-});
-
-onyxButton.id = "onyxButton";
-onyxButton.style.background = "#713bd1";
-onyxButton.style.fontWeight = "bold";
-
+// ONYX preview. Insert between main.id="bgMain"; and const unseen=...
 const onyxChat = document.createElement("dialog");
-
 onyxChat.id = "onyxChat";
 onyxChat.className = "bxd bg-shell";
-
+onyxChat.setAttribute("aria-labelledby", "onyxTitle");
 onyxChat.innerHTML = `
+  <style>
+    #onyxChat .bx-head { flex-wrap:wrap }
+    #onyxChat .oxBar { display:flex;gap:8px;padding:12px;flex-wrap:wrap }
+    #onyxChat .oxBar input { flex:1;min-width:110px }
+    #onyxChat .oxBubble { border-radius:15px;padding:12px 15px;max-width:90%;
+      margin:10px 0;overflow-wrap:anywhere;background:var(--card);white-space:pre-wrap }
+    #onyxChat .oxMine { margin-left:auto;background:#52329b;color:white }
+    #onyxChat .oxBubble strong { display:block;font-size:13px;margin-bottom:5px }
+    #onyxStop[hidden],#onyxSend[hidden],#onyxButton[hidden] { display:none!important }
+    #onyxState { padding:0 14px 8px;font-size:13px }
+  </style>
   <div class="bx-head">
-    <h2 style="color:#a970ff">✦ ONYX AI</h2>
-    <button id="onyxClear">Clear chat</button>
-    <button onclick="this.closest('dialog').close()">
-      Close
-    </button>
+    <h2 id="onyxTitle">✦ ONYX</h2>
+    <button type="button" id="onyxClear">Clear chat</button>
+    <button type="button" id="onyxClose">Close</button>
   </div>
-
-  <div class="bg-info">
-    BLAXK AI Assistant · Preview
+  <div class="bg-info">Owner preview · Answers can be wrong. Keep personal details out.
+    <div id="onyxPrivacy"></div>
   </div>
-
-  <div class="bx-scroll" id="onyxMessages">
-
-    <div style="
-      background:var(--card);
-      padding:16px;
-      border-radius:14px;
-      margin:10px;
-    ">
-      <strong style="color:#a970ff">✦ ONYX</strong>
-      <p>Hey! I'm ONYX, your BLAXK assistant.</p>
-      <p>What can I help you with today?</p>
-    </div>
-
+  <div class="bx-scroll" id="onyxMessages" role="log">
+    <h3>What can I help with?</h3>
   </div>
-
-  <div style="padding:15px">
-    <div style="display:flex;gap:8px">
-
-      <input
-        id="onyxInput"
-        placeholder="Message ONYX..."
-        maxlength="1000"
-        style="flex:1;min-width:0"
-      >
-
-      <button id="onyxSend" class="primary">
-        Send
-      </button>
-
-    </div>
-
-    <p style="
-      font-size:11px;
-      color:var(--muted);
-      text-align:center;
-    ">
-      ONYX can make mistakes. Don't share personal information.
-    </p>
-  </div>
-`;
-
-document.body.appendChild(onyxChat);
-const onyxMessages = document.getElementById("onyxMessages");
-const onyxInput = document.getElementById("onyxInput");
-const onyxSend = document.getElementById("onyxSend");
-const onyxClear = document.getElementById("onyxClear");
-
+  <div id="onyxState" role="status"></div>
+  <form class="oxBar">
+    <input id="onyxInput" maxlength="600" autocomplete="off"
+      aria-label="Message ONYX" placeholder="Message ONYX…">
+    <button id="onyxSend" class="primary" type="submit">Send</button>
+    <button id="onyxStop" type="button" class="danger" hidden>Stop</button>
+  </form>`;
+document.body.append(onyxChat);
+const onyxMessages = $("onyxMessages");
 const onyxWelcome = onyxMessages.innerHTML;
-let onyxAccountId = null;
+const onyxInput = $("onyxInput");
+const onyxButton = btn("✦ ONYX", openOnyx, "primary");
+onyxButton.id = "onyxButton";
+onyxButton.hidden = true;
+queueMicrotask(() => main.after(onyxButton));
 
-function resetOnyxChat() {
-  onyxMessages.innerHTML = onyxWelcome;
-  onyxInput.value = "";
-
-  if (onyxChat.open) {
+const oxOwner = "90c17627-006d-4a3d-8edb-3fc3f667b0c7";
+const oxHistory = "blaxk.onyx.tab.v1." + oxOwner;
+const oxPermission = "blaxk.onyx.smol135.q8.v1." + oxOwner;
+const oxState = $("onyxState");
+const oxPrivacy = $("onyxPrivacy");
+const oxSend = $("onyxSend");
+const oxStop = $("onyxStop");
+let oxUser = null, oxPairs = [], oxWorker = null, oxJob = 0;
+let oxBusy = false, oxReady = false, oxConsent = false, oxTimer;
+const oxAllowed = () => oxUser === oxOwner && currentUser?.id === oxOwner &&
+  !main.hidden && !main.disabled && !document.body.classList.contains("site-banned");
+function oxVisibility() {
+  onyxButton.hidden = !oxAllowed();
+  if (onyxButton.hidden && onyxChat.open) {
+    oxHalt();
     onyxChat.close();
   }
 }
-
-supabaseClient.auth.onAuthStateChange((event, session) => {
-  const newAccountId = session?.user?.id ?? null;
-
-  if (
-    event === "SIGNED_OUT" ||
-    newAccountId !== onyxAccountId
-  ) {
-    resetOnyxChat();
-  }
-
-  onyxAccountId = newAccountId;
+new MutationObserver(oxVisibility).observe(main, {
+  attributes:true, attributeFilter:["hidden","disabled"]
 });
-function addOnyxMessage(sender, text) {
-  const bubble = document.createElement("div");
-
-  bubble.style.cssText = `
-    background:var(--card);
-    padding:14px;
-    border-radius:14px;
-    margin:10px;
-    overflow-wrap:anywhere;
-    white-space:pre-wrap;
-  `;
-
-  const name = document.createElement("strong");
-  name.textContent = sender;
-  name.style.color = "#a970ff";
-
-  const message = document.createElement("p");
-  message.textContent = text;
-
-  bubble.append(name, message);
-  onyxMessages.appendChild(bubble);
-
+function oxSave() {
+  try {
+    if (oxPairs.length) sessionStorage.setItem(oxHistory, JSON.stringify(oxPairs));
+    else sessionStorage.removeItem(oxHistory);
+    oxPrivacy.textContent = "Last 10 exchanges saved in this tab until sign-out or Clear chat.";
+  } catch {
+    oxPrivacy.textContent = "Tab storage unavailable. Saved history may not update or clear.";
+  }
+}
+function oxRestore() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(oxHistory) || "[]");
+    oxPairs = saved.filter(p => Array.isArray(p) && p.length === 2 &&
+      p.every(s => typeof s === "string" && s.length <= 3000)).slice(-10);
+  } catch { oxPairs = []; }
+  oxSave();
+}
+function oxBubble(who,text) {
+  const box = document.createElement("div");
+  box.className = "oxBubble" + (who === "You" ? " oxMine" : "");
+  const label = document.createElement("strong");
+  label.textContent = who;
+  box.append(label,document.createTextNode(text));
+  onyxMessages.append(box);
   onyxMessages.scrollTop = onyxMessages.scrollHeight;
 }
-
-let onyxGenerator = null;
-let onyxBusy = false;
-
-async function sendOnyxMessage() {
-  const text = onyxInput.value.trim();
-
-  if (!text || onyxBusy || !currentUser) return;
-
-  if (currentUser.id !==
-    "90c17627-006d-4a3d-8edb-3fc3f667b0c7") {
-    addOnyxMessage("✦ ONYX", "AI testing is currently owner-only.");
-    return;
-  }
-
-  if (!onyxGenerator && !confirm(
-    "Download the ONYX AI model? Approximately 137 MB plus runtime files."
-  )) return;
-
-  const account = currentUser.id;
-
-  onyxBusy = true;
-  onyxSend.disabled = true;
-
-  addOnyxMessage("You", text);
-  onyxInput.value = "";
-
-  const loading = document.createElement("p");
-  loading.style.color = "#a970ff";
-  loading.style.padding = "15px";
-  loading.textContent = "✦ ONYX is loading...";
-
-  onyxMessages.appendChild(loading);
-
-  try {
-    if (!onyxGenerator) {
-      const { pipeline, env } = await import(
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1"
-      );
-
-      env.allowLocalModels = false;
-
-      onyxGenerator = await pipeline(
-        "text-generation",
-        "HuggingFaceTB/SmolLM2-135M-Instruct",
-        {
-          device: "wasm",
-          dtype: "q8"
-        }
-      );
-    }
-
-    if (!loading.isConnected ||
-        currentUser?.id !== account) return;
-
-    loading.textContent = "✦ ONYX is thinking...";
-
-    const result = await onyxGenerator([
-      {
-        role: "system",
-        content: `Your name is ONYX.
-You are an AI assistant built into BLAXK.
-You are not a human.
-You have no age, physical body, or professional qualifications.
-Never invent personal experiences or credentials.
-If asked your name, answer "I am ONYX, the BLAXK AI assistant."
-Keep responses short, accurate and friendly.
-If you do not know something, admit it.`
-      },
-      {
-        role: "user",
-        content: text
-      }
-    ], {
-      max_new_tokens: 100,
-      do_sample: false
-    });
-
-    if (!loading.isConnected ||
-        currentUser?.id !== account) return;
-
-    const reply = result[0].generated_text.at(-1).content;
-
-    addOnyxMessage("✦ ONYX", reply);
-
-  } catch (error) {
-    console.error("ONYX error:", error);
-
-    if (loading.isConnected &&
-        currentUser?.id === account) {
-      addOnyxMessage(
-        "✦ ONYX",
-        "AI failed to load. Check the console."
-      );
-    }
-  } finally {
-    loading.remove();
-    onyxBusy = false;
-    onyxSend.disabled = false;
+function oxRender() {
+  onyxMessages.innerHTML = onyxWelcome;
+  for (const [q,a] of oxPairs) {
+    oxBubble("You",q);
+    oxBubble("✦ ONYX",a);
   }
 }
-
-onyxSend.onclick = sendOnyxMessage;
-
-onyxInput.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.isComposing) {
-    event.preventDefault();
-    sendOnyxMessage();
-  }
-});
-
-onyxClear.onclick = () => {
-  onyxMessages.innerHTML = onyxWelcome;
+function oxSetBusy(value) {
+  oxBusy = value;
+  oxSend.hidden = value;
+  oxStop.hidden = !value;
+  onyxInput.disabled = value;
+  if (!value) clearTimeout(oxTimer);
+}
+function oxHalt() {
+  oxJob++;
+  oxWorker?.terminate();
+  oxWorker = null;
+  oxReady = false;
+  oxSetBusy(false);
+  oxState.textContent = "";
+}
+function resetOnyxChat() {
+  oxHalt();
+  oxPairs = [];
+  oxSave();
+  oxRender();
   onyxInput.value = "";
+}
+function oxAccount(id) {
+  if (id !== oxUser || !id) {
+    oxHalt();
+    oxPairs = [];
+    onyxInput.value = "";
+    if (onyxChat.open) onyxChat.close();
+    if (id !== oxOwner || oxUser === oxOwner) oxSave();
+    oxUser = id;
+    oxConsent = false;
+    if (oxUser === oxOwner) {
+      oxRestore();
+      try { oxConsent = localStorage.getItem(oxPermission) === "yes"; } catch {}
+    }
+    oxRender();
+  }
+  oxVisibility();
+}
+supabaseClient.auth.onAuthStateChange((event,session) => {
+  oxAccount(event === "SIGNED_OUT" ? null : session?.user?.id || null);
+});
+function openOnyx() {
+  if (!oxAllowed()) return;
+  onyxChat.showModal();
+  oxRender();
+  onyxInput.focus();
+  if (oxConsent && !oxReady && !oxBusy) oxStart(null);
+}
+$("onyxClose").onclick = () => onyxChat.close();
+onyxChat.addEventListener("close", () => {
+  if (onyxChat.open) return;
+  if (oxBusy) oxHalt();
+  onyxInput.value = "";
+  oxRender();
+});
+$("onyxClear").onclick = () => {
+  resetOnyxChat();
+  oxState.textContent = "Chat cleared.";
+  onyxInput.focus();
 };
-queueMicrotask(() => {
-  main.after(onyxButton);
-  onyxButton.hidden = main.hidden;
+oxStop.onclick = () => {
+  oxHalt();
+  oxRender();
+  oxState.textContent = "Stopped. Unfinished messages were discarded.";
+  onyxInput.focus();
+};
 
-new MutationObserver(() => {
-  onyxButton.hidden = main.hidden;
-}).observe(main, {
-  attributes: true,
-  attributeFilter: ["hidden"]
-});
-});
+// A separate worker lets Stop interrupt inference even while the CPU is busy.
+function oxWorkerCode() {
+  let generator;
+  self.onmessage = async ({data:{id,messages}}) => {
+    const send = (type,text="") => self.postMessage({id,type,text});
+    try {
+      if (!generator) {
+        const {pipeline,env} = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+        env.allowLocalModels = false;
+        env.useBrowserCache = typeof caches !== "undefined";
+        env.backends.onnx.wasm.numThreads = 1;
+        generator = await pipeline("text-generation","HuggingFaceTB/SmolLM2-135M-Instruct",{
+          device:"wasm",dtype:"q8",
+          progress_callback:p => {
+            if (p.status === "progress" && Number.isFinite(p.progress))
+              send("progress",Math.round(p.progress)+"%");
+          }
+        });
+      }
+      if (!messages) return send("ready");
+      send("thinking");
+      const result = await generator(messages,{max_new_tokens:100,do_sample:false});
+      const answer = result[0]?.generated_text?.at(-1)?.content?.trim();
+      if (!answer) throw Error("Empty reply");
+      send("reply",answer.slice(0,2000));
+    } catch { send("error"); }
+  };
+}
+function oxStart(question) {
+  if (!oxAllowed() || oxBusy || !onyxChat.open) return;
+  const id = ++oxJob;
+  oxSetBusy(true);
+  oxState.textContent = oxReady ? "Thinking…" : "Loading ONYX from cache or network…";
+  const fail = () => {
+    if (id !== oxJob) return;
+    oxHalt();
+    oxRender();
+    if (question && oxAllowed() && onyxChat.open) onyxInput.value = question;
+    oxState.textContent = "Couldn’t run ONYX. Check your connection and try again.";
+  };
+  oxTimer = setTimeout(fail, 300000);
+  try {
+    if (!oxWorker) {
+      const url = URL.createObjectURL(new Blob(["("+oxWorkerCode.toString()+")()"],{type:"text/javascript"}));
+      try { oxWorker = new Worker(url,{type:"module"}); }
+      finally { URL.revokeObjectURL(url); }
+    }
+    oxWorker.onerror = fail;
+    oxWorker.onmessageerror = fail;
+    oxWorker.onmessage = ({data}) => {
+      if (data.id !== id || id !== oxJob || !oxBusy) return;
+      if (!oxAllowed() || !onyxChat.open) { oxHalt(); return; }
+      if (data.type === "error") return fail();
+      if (data.type === "progress") {
+        oxState.textContent = "Loading model file · "+data.text;
+        return;
+      }
+      oxReady = true;
+      if (data.type === "thinking") { oxState.textContent = "Thinking…"; return; }
+      oxSetBusy(false);
+      oxState.textContent = question ? "" : "Ready";
+      if (data.type === "reply" && question) {
+        const reply = oxUnsafe(data.text) || /\b(?:licensed|certified|psychologist|therapist|physician|psychiatrist)\b/i.test(data.text)
+          ? "I can’t provide a reliable answer here. I’m an AI and have no professional credentials."
+          : data.text;
+        oxPairs.push([question,reply]);
+        oxPairs = oxPairs.slice(-10);
+        oxSave();
+        oxRender();
+      }
+      onyxInput.focus();
+    };
+    const messages = question ? [
+      {role:"system",content:"You are ONYX, BLAXK’s AI assistant. Give brief, age-appropriate replies. Never invent credentials. Never ask for private details. Admit uncertainty. Avoid dangerous instructions and medical advice."},
+      ...oxPairs.slice(-3).flatMap(([q,a])=>[
+        {role:"user",content:q.slice(0,400)},
+        {role:"assistant",content:a.slice(0,400)}
+      ]),
+      {role:"user",content:question}
+    ] : null;
+    oxWorker.postMessage({id,messages});
+  } catch { fail(); }
+}
+
+// Basic preview checks only. Do not rely on these for public moderation.
+function oxUnsafe(s) {
+  return /\b(?:password|passcode|api[ _-]?key|home address|phone number|social security|credit card)\b|\S+@\S+\.\S+|(?:\d[ .()+-]*){10,}|\b(?:porn|nudes?|sexting|bomb|explosives?|overdose|suicid\w*|self[ -]?harm|kill|murder|dosage)\b/i.test(s);
+}
+onyxChat.querySelector("form").onsubmit = e => {
+  e.preventDefault();
+  const q = onyxInput.value.trim();
+  if (!q || oxBusy || !oxAllowed()) return;
+  if (/\b(?:suicid\w*|self[ -]?harm|overdose|hurt myself|kill myself|want to die|end my life)\b/i.test(q)) {
+    onyxInput.value = "";
+    oxState.textContent = "If this is about you or someone you know, tell a trusted adult now. If there’s immediate danger, call local emergency services.";
+    return;
+  }
+  if (oxUnsafe(q)) {
+    onyxInput.value = "";
+    oxState.textContent = "This preview skips sensitive topics and possible personal details. That message wasn’t saved.";
+    return;
+  }
+  if (!oxConsent) {
+    if (!confirm("Allow ONYX to load on opening this chat? About 137 MB plus runtime files. If the browser clears its cache, files may download again. Messages run locally.")) return;
+    oxConsent = true;
+    try { localStorage.setItem(oxPermission,"yes"); } catch {}
+  }
+  onyxInput.value = "";
+  oxBubble("You",q);
+  oxStart(q);
+};
+// End ONYX preview
+
   const unseen=make("span","","bx-badge"),incoming=make("span","","bx-badge");
   main.append(unseen,incoming);$("bxOpenFriends").after(main);
   let staff=false,interest="";
@@ -9276,12 +9308,6 @@ new MutationObserver(() => {
   function sync(){
     const next=activeId();
     if(next===uid)return;
-    onyxMessages.innerHTML = onyxWelcome;
-onyxInput.value = "";
-
-if (onyxChat.open) {
-  onyxChat.close();
-}
     version++;loadId++;viewId++;uid=next;refreshing=false;
     resetRoom();if(lobby.open)lobby.close();
     for(const key of pictures.keys())revokePic(key);
